@@ -1,0 +1,19 @@
+# Cloudflare Pages project "fairsplit". Bindings below are used by Git-integrated builds.
+name = "fairsplit"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "app/dist"
+
+[vars]
+AI_PROVIDER = "gemini"
+GEMINI_MODELS = "gemini-3.8-flash,gemini-3.5-flash"
+GEMINI_UPLOAD_MODE = "files"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fairsplit"
+database_id = "51e68e32-f332-4e9f-971e-6060022bd319"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "PHOTOS"
+id = "4ff5f32525544e63904d6057e7cfb2e2"

@@ -1,0 +1,21 @@
+.upload h1 { margin-top: 12px; }
+.thumbs { list-style: none; margin: 20px 0 12px; padding: 0; display: grid; gap: 10px; }
+.thumb { display: flex; gap: 12px; align-items: center; background: var(--panel); border-radius: 14px; padding: 10px; }
+.thumb img { width: 76px; height: 96px; object-fit: cover; border-radius: 8px; flex: none; background: #fff; }
+.thumb-meta { flex: 1; display: grid; gap: 2px; }
+.warn { color: var(--accent); font-size: 14px; }
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
+  min-height: 220px; border: 2px dashed var(--line); border-radius: 18px; background: var(--calm-bg); color: var(--calm);
+  text-align: center; padding: 20px; margin: 16px 0;
+}
+.dropzone.compact { min-height: 76px; flex-direction: row; }
+.dropzone:focus-within { outline: 3px solid var(--calm); outline-offset: 2px; }
+.dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dz-text { font-weight: 600; font-size: 17px; }
+.read-btn { margin-top: 8px; }
+.alt { justify-content: center; }
+.reading { padding-top: 80px; }
+.reading .btn { margin-top: 20px; }
+.progress { height: 8px; background: var(--panel); border-radius: 99px; overflow: hidden; margin: 16px auto 0; max-width: 320px; }
+.progress span { display: block; height: 100%; background: var(--calm); transition: width .2s; }

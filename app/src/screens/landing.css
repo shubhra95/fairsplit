@@ -1,0 +1,17 @@
+.landing .hero { display: grid; gap: 32px; align-items: center; padding: 16px 0 40px; }
+@media (min-width: 860px) { .landing .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); padding-top: 48px; } }
+.lede { font-size: 18px; color: var(--muted); max-width: 34em; }
+.receipt {
+  margin: 0; background: #fffdf8; color: #1d1d1d; border-radius: 6px; padding: 22px 20px 18px;
+  box-shadow: 0 1px 0 var(--line), 0 12px 40px rgb(0 0 0 / .12); transform: rotate(-1.5deg);
+  max-width: 360px; justify-self: center; width: 100%;
+  -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat, radial-gradient(circle 6px at 50% 100%, #0000 98%, #000) bottom/14px 12px repeat-x;
+}
+.r-head { text-align: center; font-weight: 600; margin-bottom: 14px; letter-spacing: .08em; }
+.r-line, .r-total { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.r-line.dim { color: #66615a; }
+.r-total { border-top: 1.5px dashed #b9b3a8; margin-top: 8px; padding-top: 10px; font-weight: 600; }
+.r-badge { margin-top: 14px; background: #e3eff5; color: #1d4e66; border-radius: 8px; padding: 8px 10px; font-weight: 600; font-size: 14px; }
+.receipt figcaption { margin-top: 10px; color: #7a746b; }
+.steps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); border-top: 1px solid var(--line); padding-top: 28px; }
+.step .num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--calm-bg); color: var(--calm); font-weight: 700; margin-bottom: 10px; }
