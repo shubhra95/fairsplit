@@ -2,6 +2,7 @@
 import { normalizeExtraction, reconcile } from '../../../../core';
 import { PROMPT_VERSION } from '../../../../prompts/extract-v1';
 import { getProvider, ProviderError, readWithRetry } from '../../../_lib/ai';
+import { lastTrace } from '../../../_lib/ai/gemini';
 import { randomId, requireCreator, validBillId } from '../../../_lib/auth';
 import { billView, getBillRow, getPhotos, logEvent, saveDraft, setStatus } from '../../../_lib/db';
 import type { Ctx } from '../../../_lib/env';
@@ -65,7 +66,7 @@ export const onRequestPost = handle(async ({ request, env, params }: Ctx) => {
     if (e instanceof ApiError) throw e;
     await setStatus(env, id, 'failed');
     if (e instanceof ProviderError) {
-      await log(e.kind === 'invalid_output' ? 'invalid_output' : e.kind, { error: e.message });
+      await log(e.kind === 'invalid_output' ? 'invalid_output' : e.kind, { error: `${e.message} | ${lastTrace.steps.join(' > ')}` });
       await logEvent(env, id, 'scan_finished', { status: e.kind, latency: Date.now() - started });
       if (e.kind === 'bad_config') console.error('AI config problem:', e.message);
       const msg = e.kind === 'timeout'
@@ -75,7 +76,7 @@ export const onRequestPost = handle(async ({ request, env, params }: Ctx) => {
           : 'Our free AI is busy right now. Typing it in takes about a minute.';
       throw new ApiError('ai_unavailable', msg);
     }
-    await log('error', { error: String(e) });
+    await log('error', { error: `${String(e)} | ${lastTrace.steps.join(' > ')}` });
     throw e;
   }
 });

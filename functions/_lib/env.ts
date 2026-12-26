@@ -9,6 +9,10 @@ export interface Env {
   GEMINI_MODELS?: string;
   /** 'files' (default, no base64 in the Worker) or 'inline'. */
   GEMINI_UPLOAD_MODE?: string;
+  /** Optional thinking level for Gemini 3+ models, e.g. 'low'. */
+  GEMINI_THINKING?: string;
+  /** Temporary: '1' enables /api/diag. */
+  DIAG_ENABLED?: string;
 }
 
 export type Ctx = EventContext<Env, string, Record<string, unknown>>;

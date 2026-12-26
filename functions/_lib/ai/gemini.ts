@@ -55,15 +55,15 @@ function toBase64(buf: ArrayBuffer): string {
   return btoa(bin);
 }
 
-async function generate(key: string, model: string, parts: unknown[], signal: AbortSignal) {
+async function generate(key: string, model: string, parts: unknown[], signal: AbortSignal, thinking?: string) {
+  const generationConfig: Record<string, unknown> = { temperature: 0, responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA };
+  // Reading a bill needs no long reasoning; a low thinking level keeps latency down on models that think by default.
+  if (thinking) generationConfig.thinkingConfig = { thinkingLevel: thinking };
   const res = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     signal,
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA },
-    }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
   });
   if (!res.ok) throw classify(res.status, await res.text());
   return (await res.json()) as {
@@ -72,10 +72,16 @@ async function generate(key: string, model: string, parts: unknown[], signal: Ab
   };
 }
 
+/** Step timings for the extraction log, so a slow call says where it was slow. */
+export const lastTrace: { steps: string[] } = { steps: [] };
+
 export function geminiProvider(env: Env): Provider {
   return {
     name: 'gemini',
     async readBill(photos, { signal }): Promise<ReadResult> {
+      const t0 = Date.now();
+      const mark = (s: string) => lastTrace.steps.push(`${s}@${Date.now() - t0}ms`);
+      lastTrace.steps = [];
       const key = env.GEMINI_API_KEY;
       if (!key) throw new ProviderError('bad_config', 'GEMINI_API_KEY is not set');
       const models = (env.GEMINI_MODELS || DEFAULT_MODELS).split(',').map((m) => m.trim()).filter(Boolean);
@@ -84,7 +90,9 @@ export function geminiProvider(env: Env): Provider {
       if ((env.GEMINI_UPLOAD_MODE ?? 'files') === 'inline') {
         imageParts = photos.map((p) => ({ inline_data: { mime_type: p.mime, data: toBase64(p.bytes) } }));
       } else {
+        mark('upload-start');
         const uris = await Promise.all(photos.map((p) => uploadFile(key, p, signal)));
+        mark('upload-done');
         imageParts = uris.map((uri, i) => ({ file_data: { mime_type: photos[i].mime, file_uri: uri } }));
       }
       const parts = [...imageParts, { text: EXTRACT_PROMPT }];
@@ -92,7 +100,9 @@ export function geminiProvider(env: Env): Provider {
       let lastError: ProviderError | null = null;
       for (const model of models) {
         try {
-          const out = await generate(key, model, parts, signal);
+          mark(`generate-start:${model}`);
+          const out = await generate(key, model, parts, signal, env.GEMINI_THINKING || undefined);
+          mark('generate-done');
           const text = out.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
           let raw;
           try {
@@ -110,6 +120,7 @@ export function geminiProvider(env: Env): Provider {
         } catch (e) {
           if (!(e instanceof ProviderError)) throw e;
           lastError = e;
+          mark(`fail:${e.kind}:${e.message.slice(0, 120)}`);
           // Try the next model only for errors another model could fix.
           if (e.kind !== 'rate_limited' && e.kind !== 'unavailable') throw e;
         }
