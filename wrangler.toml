@@ -7,6 +7,7 @@ pages_build_output_dir = "app/dist"
 AI_PROVIDER = "gemini"
 GEMINI_MODELS = "gemini-3.8-flash,gemini-3.5-flash"
 GEMINI_UPLOAD_MODE = "files"
+DIAG_ENABLED = "1"  # temporary, remove after setup
 
 [[d1_databases]]
 binding = "DB"
