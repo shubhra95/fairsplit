@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand';
+import CameraCapture, { cameraSupported } from '../components/CameraCapture';
 import { api, ApiErr, localPhotos, saveToken } from '../api';
 import { processPhoto, type ProcessedPhoto } from '../image';
 import './newbill.css';
@@ -13,6 +14,19 @@ type Phase =
   | { kind: 'error'; code: string; message: string; billId: string | null };
 
 const MAX_PHOTOS = 3;
+
+/** Built-in browsers inside other apps often can't use the camera. */
+function inAppBrowser(): string | null {
+  const ua = navigator.userAgent;
+  if (/Instagram/i.test(ua)) return 'Instagram';
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'Facebook';
+  if (/WhatsApp/i.test(ua)) return 'WhatsApp';
+  if (/LinkedInApp/i.test(ua)) return 'LinkedIn';
+  if (/Line\//i.test(ua)) return 'LINE';
+  if (/; wv\)/.test(ua)) return 'another app';
+  if (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua)) return 'another app';
+  return null;
+}
 const CLIENT_TIMEOUT = 40_000;
 
 export default function NewBill() {
@@ -26,6 +40,10 @@ export default function NewBill() {
   const abortRef = useRef<AbortController | null>(null);
   const billRef = useRef<string | null>(null);
   const cancelledRef = useRef(false);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
+  const [inApp] = useState(inAppBrowser);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
     if (phase.kind !== 'reading') return;
@@ -33,7 +51,7 @@ export default function NewBill() {
     return () => clearInterval(t);
   }, [phase.kind]);
 
-  async function onFiles(files: FileList | null) {
+  async function onFiles(files: FileList | File[] | null) {
     if (!files?.length) return;
     setPickError(null);
     setProcessing(true);
@@ -47,6 +65,7 @@ export default function NewBill() {
     setPhotos((p) => [...p, ...out]);
     setProcessing(false);
     if (fileRef.current) fileRef.current.value = '';
+    if (galleryRef.current) galleryRef.current.value = '';
   }
 
   function remove(id: string) {
@@ -191,14 +210,38 @@ export default function NewBill() {
           ))}
         </ol>
 
+        {inApp && (
+          <div className="inapp" role="note">
+            <strong>Opened inside {inApp}?</strong> Its built-in browser may not allow the camera. For the best experience, open this page in Chrome or Safari.
+            <button className="btn small" onClick={async () => {
+              try { await navigator.clipboard.writeText(location.href); setLinkCopied(true); } catch { /* ignore */ }
+            }}>{linkCopied ? 'Link copied' : 'Copy link'}</button>
+          </div>
+        )}
+
         {photos.length < MAX_PHOTOS && (
-          <label className={`dropzone ${photos.length ? 'compact' : ''}`}>
-            <input ref={fileRef} type="file" accept="image/*" multiple onChange={(e) => onFiles(e.target.files)} disabled={processing} />
-            <span className="dz-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-            </span>
-            <span className="dz-text">{processing ? 'Preparing photo…' : photos.length ? 'Add another part' : 'Take or choose a photo'}</span>
-          </label>
+          <div className={`pickers ${photos.length ? 'compact' : ''}`}>
+            {cameraSupported() ? (
+              <button className="dropzone" onClick={() => setCamera(true)} disabled={processing}>
+                <span className="dz-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                </span>
+                <span className="dz-text">{processing ? 'Preparing photo…' : photos.length ? 'Take another part' : 'Take a photo'}</span>
+              </button>
+            ) : (
+              <label className="dropzone">
+                <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={(e) => onFiles(e.target.files)} disabled={processing} />
+                <span className="dz-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                </span>
+                <span className="dz-text">{processing ? 'Preparing photo…' : photos.length ? 'Take another part' : 'Take a photo'}</span>
+              </label>
+            )}
+            <label className="btn block gallery-btn">
+              <input ref={galleryRef} type="file" accept="image/*" multiple onChange={(e) => onFiles(e.target.files)} disabled={processing} />
+              Choose from gallery
+            </label>
+          </div>
         )}
         {pickError && <p className="error-box" role="alert">{pickError}</p>}
 
@@ -208,6 +251,13 @@ export default function NewBill() {
         <div className="row alt">
           <button className="linkbtn" onClick={() => typeItIn(null)}>Type it in instead</button>
         </div>
+        {camera && (
+          <CameraCapture
+            onCapture={(f) => { onFiles([f]); if (photos.length + 1 >= MAX_PHOTOS) setCamera(false); }}
+            onClose={() => setCamera(false)}
+            onUseGallery={() => { setCamera(false); setTimeout(() => galleryRef.current?.click(), 50); }}
+          />
+        )}
         <p className="notice">Photos are read by Google's AI, which may use them to improve its products, and are deleted from our side after 30 days.</p>
       </main>
     </>
