@@ -5,7 +5,7 @@ import type { Env } from '../env';
 import { ProviderError, type PhotoInput, type Provider, type ReadResult } from './types';
 
 const BASE = 'https://generativelanguage.googleapis.com';
-const DEFAULT_MODELS = 'gemini-3.8-flash,gemini-3.5-flash';
+const DEFAULT_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash';
 
 function classify(status: number, body: string): ProviderError {
   if (status === 429) return new ProviderError('rate_limited', 'Gemini rate limit');
