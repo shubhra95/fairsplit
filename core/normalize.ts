@@ -94,6 +94,8 @@ export function normalizeExtraction(raw: RawExtraction): NormalizeResult {
       source: 'ai',
       edited: false,
       kindBy: 'ai',
+      lineTax: toPaise(r.line_tax),
+      lineTaxRate: typeof r.line_tax_rate === 'number' && r.line_tax_rate > 0 && r.line_tax_rate < 100 ? r.line_tax_rate : null,
     });
   }
 
@@ -161,6 +163,8 @@ export function validateDraft(d: BillDraft): string | null {
     if (typeof i.qty !== 'number' || !(i.qty > 0) || i.qty > 1000) return 'Invalid quantity.';
     if (!['food', 'alcohol', 'unclear'].includes(i.kind)) return 'Invalid item type.';
     if (i.kindBy !== undefined && i.kindBy !== 'ai' && i.kindBy !== 'user') return 'Invalid item type source.';
+    if (i.lineTax !== undefined && !isInt(i.lineTax)) return 'Invalid line tax.';
+    if (i.lineTaxRate !== undefined && i.lineTaxRate !== null && !(typeof i.lineTaxRate === 'number' && i.lineTaxRate > 0 && i.lineTaxRate < 100)) return 'Invalid line tax rate.';
   }
   for (const c of d.charges) {
     if (typeof c.label !== 'string' || c.label.length > LIMITS.name) return 'Charge label too long.';

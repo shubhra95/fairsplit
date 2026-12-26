@@ -123,3 +123,4 @@ input:focus, select:focus { border-color: var(--calm); outline: none; box-shadow
 .charge-note .part { display: block; }
 .ok-tick { color: var(--ok, #2f7d4f); }
 .included-note { margin: 0 0 8px; }
+.line-note { color: var(--muted, #5f6670); background: var(--surface-2, #f1f3f5); border-radius: 6px; padding: 2px 8px; }

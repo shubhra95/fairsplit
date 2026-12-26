@@ -45,6 +45,11 @@ export default function Banner({ r, total, onAddItem, onFocusTotal }: {
       <div className="banner-text">
         <strong>{title}</strong>
         <span>{body}</span>
+        {Object.keys(r.lineNotes).length > 0 && (
+          <span className="banner-sub">
+            {Object.keys(r.lineNotes).length} line{Object.keys(r.lineNotes).length > 1 ? 's include their' : ' includes its'} tax in the price, checked against the bill.
+          </span>
+        )}
         {r.analysis.kindVerified && (
           <span className="banner-sub">Food and drink tags checked against the tax lines.{r.analysis.moved.length ? ` ${r.analysis.moved.length} tag${r.analysis.moved.length > 1 ? 's' : ''} corrected.` : ''}</span>
         )}

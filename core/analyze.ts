@@ -40,7 +40,9 @@ const RATES: Record<string, number[]> = {
 const TAX_TYPES = new Set(['gst', 'cgst', 'sgst', 'vat', 'cess']);
 
 export function printedRate(label: string): number | null {
-  const m = label.match(/(\d{1,2}(?:\.\d{1,2})?)\s*%/);
+  // "CGST @ 2.5%", "VAT 5.5%", or a bare rate right after a tax name: "SGST 2.5", "GST5 5".
+  const m = label.match(/(\d{1,2}(?:\.\d{1,2})?)\s*%/)
+    ?? label.match(/\b(?:[cs]gst|utgst|igst|gst|vat|cess)\s*@?\s*(\d{1,2}(?:\.\d{1,2})?)\s*$/i);
   if (!m) return null;
   const r = Number(m[1]);
   return r > 0 && r < 100 ? r : null;

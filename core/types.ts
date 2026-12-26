@@ -27,6 +27,10 @@ export interface Item {
   edited: boolean;
   /** Who set the food/alcohol tag. 'user' tags are never overridden by the arithmetic. */
   kindBy?: 'ai' | 'user';
+  /** Tax printed against this line (paise), on bills whose line amounts include tax. */
+  lineTax?: number | null;
+  /** Tax rate printed against this line, in percent (e.g. 5 for "GST5 5"). */
+  lineTaxRate?: number | null;
 }
 
 export interface Charge {
@@ -50,7 +54,10 @@ export interface BillDraft {
 
 export type ReconState = 'ok' | 'missing' | 'extra' | 'unverified' | 'empty';
 
-export type FlagReason = 'low_confidence' | 'math_mismatch' | 'missing_amount' | 'kind_unclear';
+export type FlagReason = 'low_confidence' | 'math_mismatch' | 'missing_amount' | 'kind_unclear' | 'tax_twice';
+
+/** A line whose amount differs from qty × rate only by its own tax, as printed on the bill. */
+export interface LineNote { base: number; tax: number; rate: number | null; how: 'printed' | 'pattern' }
 
 export interface Reconciliation {
   state: ReconState;
@@ -62,6 +69,7 @@ export interface Reconciliation {
   flags: Record<string, FlagReason[]>; // item id -> reasons
   suggested: string[];         // item ids to check first when there is a gap
   showKind: boolean;           // whether food/alcohol tags matter on this bill
+  lineNotes: Record<string, LineNote>; // lines whose price includes their tax, checked against the bill
   mode: 'added' | 'inclusive'; // inclusive: prices already include the charges, which are a breakdown
   analysis: import('./analyze').Analysis;
 }

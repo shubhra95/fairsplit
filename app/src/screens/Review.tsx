@@ -21,6 +21,7 @@ function flagText(reason: FlagReason, item: Item): string {
     case 'low_confidence': return 'Hard to read. Check it against the photo.';
     case 'missing_amount': return 'Amount missing.';
     case 'kind_unclear': return 'Food, or a drink with alcohol? The bill\'s taxes depend on it.';
+    case 'tax_twice': return 'This price already includes its tax, but the bill adds the tax again. Check the bill.';
     case 'math_mismatch': {
       const calc = Math.round(item.qty * (item.unitPrice ?? 0));
       return `${item.qty} × ${formatINR(item.unitPrice)} = ${formatINR(calc)}, not ${formatINR(item.amount)}.`;
@@ -146,7 +147,19 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
       items: draft.items.map((it) => {
         if (it.id !== id) return it;
         const n = { ...it, ...patch, edited: true };
-        if (recalc && n.unitPrice !== null) n.amount = Math.round(n.qty * n.unitPrice);
+        if (recalc && n.unitPrice !== null) {
+          const base = Math.round(n.qty * n.unitPrice);
+          // A price that included its tax keeps including it at the same rate (PRD rule T20).
+          const note = recon.lineNotes[it.id];
+          const rate = note ? (note.rate ?? (note.base ? (note.tax * 100) / note.base : 0)) : 0;
+          if (note && rate > 0) {
+            const tax = Math.round((base * rate) / 100);
+            n.lineTax = tax;
+            n.amount = base + tax;
+          } else {
+            n.amount = base;
+          }
+        }
         return n;
       }),
     });
@@ -314,6 +327,14 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                         {it.isVoid && (
                           <span className="small muted">Void on the bill, not counted. <button className="linkbtn small" onClick={() => setItem(it.id, { isVoid: false })}>Count it</button></span>
                         )}
+                        {recon.lineNotes[it.id] && !reasons.length && (() => {
+                          const ln = recon.lineNotes[it.id];
+                          return (
+                            <span className="line-note small" title="This line's price includes its tax, as printed on the bill">
+                              {formatINR(ln.base)} + {formatINR(ln.tax)} tax{ln.rate ? ` (${ln.rate}%)` : ''} = {formatINR(it.amount)} ✓
+                            </span>
+                          );
+                        })()}
                         {reasons.map((r) => <span key={r} className="flag">{flagText(r, it)}</span>)}
                         {!reasons.length && suggested.has(it.id) && <span className="flag soft">Check this line against the photo.</span>}
                       </div>

@@ -1,5 +1,5 @@
-// Extraction prompt v2 (v1 + reading rules from PRD rules C and E). Bump the version whenever the wording changes; it is logged per extraction.
-export const PROMPT_VERSION = 'extract-v2';
+// Extraction prompt v3 (v2 + per-line tax, PRD rule T20). Bump the version whenever the wording changes; it is logged per extraction.
+export const PROMPT_VERSION = 'extract-v3';
 
 export const EXTRACT_PROMPT = `You read photos of restaurant bills from India and return exactly what is printed, as JSON.
 
@@ -13,12 +13,14 @@ Rules:
 - printed_name: copy the item text exactly as printed, including abbreviations (e.g. "PNR TKA MSL").
 - readable_name: a plain English expansion if the printed name is abbreviated (e.g. "Paneer tikka masala"), otherwise null.
 - qty: the printed quantity, default 1. unit_price: the per-unit rate if printed, else null. amount: the line amount as printed.
+- Some bills print a tax amount and rate against each line, often on the line below it (e.g. "996331   GST5 5   21.91" under an item). Put that tax amount in line_tax and the rate in percent in line_tax_rate (5 for "GST5 5"). The HSN/SAC code (e.g. 996331) is not an item and not a price. If no tax is printed against the line, use null for both.
 - Names are often cut short ("KINGFISHER UL", "BLACK DOG 12'", "JACK DANIELS"). Read them as the brand or dish they are.
 - kind: "alcohol" for beer, wine, spirits, cocktails, shots and pegs (brand names like Kingfisher, Budweiser, Absolut, Old Monk, Jameson; measures like 30 ml, 60 ml, pint, pitcher, bottle, peg). "food" for food AND all non-alcoholic drinks: soft drinks, soda, water, juices, mocktails, anything marked "virgin", tea, coffee, ginger beer, kombucha. A dish named after a drink is still food ("Tequila chicken", "Beer-battered fish", "Old Monk brownie"). Use "unclear" whenever you are not sure, e.g. "Mojito" or "Sangria" with no word saying whether it is virgin, or a "pitcher" with no description.
 - Lines in the bill's footer are not items: "Total Items", "Food 0", "Soft Drinks 0", "HSN/SAC", lists of KOT or order numbers, cashier or steward names.
 - confidence: "low" if any digit or word in the line is hard to read, else "high".
 - is_void: true for lines marked void, cancelled or struck through.
 - charges: every line between the items and the grand total, in printed order: CGST (type cgst), SGST or UTGST (sgst), a single GST line (gst), VAT or liquor tax (vat), service charge (service_charge), packing or packaging (packaging), cover charge (cover), any discount (discount, negative amount), round off (round_off, with its printed sign), cess (cess), anything else (other). label: exactly as printed, including any percentage (e.g. "State Gst @ 2.5%", "SERC @ 10%", "VAT 5.5%"). A cess (e.g. "Cow cess") is type cess. Service tax on old bills is type other.
+- If the bill prints both a tax breakdown (SGST, CGST) and a "Total Tax" line that only sums them, list the breakdown lines only. A tax summary table at the bottom (Tax Name / Base Amt / Tax Amt) counts as the breakdown when no other tax lines are printed.
 - List every charge line that is printed, even if the bill's net amount equals the items total (some bills show taxes already included in the prices).
 - subtotal: the printed subtotal or gross amount before taxes, else null.
 - total: the printed grand total / net payable, else null.
@@ -48,6 +50,8 @@ export const RESPONSE_SCHEMA = {
           unit_price: { type: 'NUMBER', nullable: true },
           amount: { type: 'NUMBER', nullable: true },
           kind: { type: 'STRING', enum: ['food', 'alcohol', 'unclear'] },
+          line_tax: { type: 'NUMBER', nullable: true },
+          line_tax_rate: { type: 'NUMBER', nullable: true },
           confidence: { type: 'STRING', enum: ['high', 'low'] },
           is_void: { type: 'BOOLEAN' },
         },
