@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { formatINR } from '@core';
 import Brand from '../components/Brand';
 import PhotoViewer from '../components/PhotoViewer';
+import ChargeNote from '../components/ChargeNote';
 import { api, ApiErr, localPhotos, type BillView } from '../api';
 
 export default function Summary({ bill, onChange, onDeleted }: { bill: BillView; onChange: (b: BillView) => void; onDeleted: () => void }) {
@@ -64,6 +65,7 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
                 <span className="sum-name">
                   <span className="mono">{i.printedName || 'Item'}</span>
                   {i.readableName && <span className="small muted">{i.readableName}</span>}
+                  {r.showKind && r.analysis?.kinds[i.id] === 'alcohol' && <span className="small muted">Alcohol</span>}
                 </span>
                 <span className="sum-qty muted">{i.qty !== 1 ? `${i.qty} × ${formatINR(i.unitPrice)}` : ''}</span>
                 <span className="sum-amt">{formatINR(i.amount)}</span>
@@ -73,9 +75,14 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
           <div className="sum-sub"><span>Items</span><span>{formatINR(r.itemsSum)}</span></div>
           <ul className="sum-lines charges">
             {d.charges.map((c) => (
-              <li key={c.id}><span className="sum-name">{c.label}</span><span /><span className="sum-amt">{formatINR(c.amount)}</span></li>
+              <li key={c.id}>
+                <span className="sum-name">{c.label}<ChargeNote a={r.analysis?.charges[c.id]} /></span>
+                <span />
+                <span className="sum-amt">{r.mode === 'inclusive' ? <s className="muted">{formatINR(c.amount)}</s> : formatINR(c.amount)}</span>
+              </li>
             ))}
           </ul>
+          {r.mode === 'inclusive' && <p className="small muted">The prices already include these charges, so they aren't added again.</p>}
           <div className="sum-total"><span>Total</span><span>{formatINR(d.totalPrinted ?? r.computedTotal)}</span></div>
         </section>
 

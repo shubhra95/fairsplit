@@ -1,6 +1,6 @@
 // POST /api/bills/:id/extract — creator asks the AI to read the uploaded photos.
 import { normalizeExtraction, reconcile } from '../../../../core';
-import { PROMPT_VERSION } from '../../../../prompts/extract-v1';
+import { PROMPT_VERSION } from '../../../../prompts/extract-v2';
 import { getProvider, ProviderError, readWithRetry } from '../../../_lib/ai';
 import { lastTrace } from '../../../_lib/ai/gemini';
 import { randomId, requireCreator, validBillId } from '../../../_lib/auth';

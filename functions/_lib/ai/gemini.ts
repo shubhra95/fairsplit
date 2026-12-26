@@ -1,6 +1,6 @@
 // Gemini adapter. Photos are streamed to Gemini's file upload as raw bytes (no base64 in the Worker,
 // to stay inside the free plan's 10 ms CPU budget). Inline base64 is a fallback via GEMINI_UPLOAD_MODE=inline.
-import { EXTRACT_PROMPT, RESPONSE_SCHEMA } from '../../../prompts/extract-v1';
+import { EXTRACT_PROMPT, RESPONSE_SCHEMA } from '../../../prompts/extract-v2';
 import type { Env } from '../env';
 import { ProviderError, type PhotoInput, type Provider, type ReadResult } from './types';
 

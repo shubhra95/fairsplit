@@ -15,7 +15,9 @@ export default function Banner({ r, total, onAddItem, onFocusTotal }: {
     case 'ok':
       tone = 'ok';
       title = 'Adds up';
-      body = <>Matches the printed total of {formatINR(total)}.</>;
+      body = r.mode === 'inclusive'
+        ? <>The items alone match the printed total of {formatINR(total)}: the prices already include the taxes and charges.</>
+        : <>Matches the printed total of {formatINR(total)}.</>;
       break;
     case 'missing':
       tone = 'bad';
@@ -43,6 +45,9 @@ export default function Banner({ r, total, onAddItem, onFocusTotal }: {
       <div className="banner-text">
         <strong>{title}</strong>
         <span>{body}</span>
+        {r.analysis.kindVerified && (
+          <span className="banner-sub">Food and drink tags checked against the tax lines.{r.analysis.moved.length ? ` ${r.analysis.moved.length} tag${r.analysis.moved.length > 1 ? 's' : ''} corrected.` : ''}</span>
+        )}
         {r.subtotalGap !== null && r.state !== 'ok' && (
           <span className="banner-sub">
             Items add up to {formatINR(r.itemsSum)}; the bill's subtotal is {formatINR(r.itemsSum + r.subtotalGap)}. The difference is in the items list.

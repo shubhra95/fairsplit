@@ -4,6 +4,7 @@ import {
   formatINR, newId, reconcile,
   type BillDraft, type Charge, type ChargeType, type FlagReason, type Item,
 } from '@core';
+import ChargeNote from '../components/ChargeNote';
 import Brand from '../components/Brand';
 import Banner from '../components/Banner';
 import NumField from '../components/NumField';
@@ -19,7 +20,7 @@ function flagText(reason: FlagReason, item: Item): string {
   switch (reason) {
     case 'low_confidence': return 'Hard to read. Check it against the photo.';
     case 'missing_amount': return 'Amount missing.';
-    case 'kind_unclear': return 'Food, or a drink with alcohol?';
+    case 'kind_unclear': return 'Food, or a drink with alcohol? The bill\'s taxes depend on it.';
     case 'math_mismatch': {
       const calc = Math.round(item.qty * (item.unitPrice ?? 0));
       return `${item.qty} × ${formatINR(item.unitPrice)} = ${formatINR(calc)}, not ${formatINR(item.amount)}.`;
@@ -286,12 +287,30 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                         </label>
                       </div>
                       <div className="line-foot">
-                        {recon.showKind && !it.isVoid && (
-                          <button className={`kind ${it.kind}`} onClick={() => setItem(it.id, { kind: it.kind === 'alcohol' ? 'food' : 'alcohol' })}
-                            aria-label={`Type: ${it.kind}. Tap to change.`}>
-                            {it.kind === 'alcohol' ? 'Alcohol' : it.kind === 'food' ? 'Food or soft drink' : 'Food or alcohol?'}
-                          </button>
-                        )}
+                        {recon.showKind && !it.isVoid && (() => {
+                          const eff = recon.analysis.kinds[it.id] ?? 'food';
+                          const how = recon.analysis.kindHow[it.id];
+                          const open = recon.analysis.unresolved.includes(it.id);
+                          if (open) {
+                            return (
+                              <span className="kind-ask" role="group" aria-label="Food or alcohol?">
+                                <button className="kind food" onClick={() => setItem(it.id, { kind: 'food', kindBy: 'user' })}>Food or soft drink</button>
+                                <button className="kind alcohol" onClick={() => setItem(it.id, { kind: 'alcohol', kindBy: 'user' })}>Alcohol</button>
+                              </span>
+                            );
+                          }
+                          const moved = recon.analysis.moved.includes(it.id);
+                          return (
+                            <>
+                              <button className={`kind ${eff}`} onClick={() => setItem(it.id, { kind: eff === 'alcohol' ? 'food' : 'alcohol', kindBy: 'user' })}
+                                aria-label={`Type: ${eff === 'alcohol' ? 'alcohol' : 'food or soft drink'}. Tap to change.`}>
+                                {eff === 'alcohol' ? 'Alcohol' : 'Food or soft drink'}
+                              </button>
+                              {how === 'math' && !moved && <span className="kind-note small" title="The bill's tax lines confirm this">✓ matches the taxes</span>}
+                              {moved && <span className="kind-note moved small">Changed: the bill's taxes show this is {eff === 'alcohol' ? 'alcohol' : 'not alcohol'}</span>}
+                            </>
+                          );
+                        })()}
                         {it.isVoid && (
                           <span className="small muted">Void on the bill, not counted. <button className="linkbtn small" onClick={() => setItem(it.id, { isVoid: false })}>Count it</button></span>
                         )}
@@ -310,6 +329,9 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 <h2 id="charges-h">Taxes and charges</h2>
                 <span className="muted small">Sum {formatINR(recon.chargesSum)}</span>
               </div>
+              {recon.mode === 'inclusive' && (
+                <p className="small muted included-note">These are already included in the item prices, so they are not added again. Everyone just pays for what they had.</p>
+              )}
               <ul className="lines">
                 {draft.charges.map((c) => (
                   <li key={c.id} className={`line charge ${c.confidence === 'low' && !c.edited ? 'flagged' : ''}`}>
@@ -328,6 +350,7 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                       <button className="iconbtn" onClick={() => removeCharge(c.id)} aria-label={`Remove ${c.label || 'charge'}`}>✕</button>
                     </div>
                     {c.confidence === 'low' && !c.edited && <span className="flag">Hard to read. Check it against the photo.</span>}
+                    <ChargeNote a={recon.analysis.charges[c.id]} />
                   </li>
                 ))}
               </ul>
@@ -338,7 +361,7 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
               <h2 id="totals-h">Totals</h2>
               <dl>
                 <div><dt>Items</dt><dd>{formatINR(recon.itemsSum)}</dd></div>
-                <div><dt>Taxes and charges</dt><dd>{formatINR(recon.chargesSum)}</dd></div>
+                <div><dt>Taxes and charges{recon.mode === 'inclusive' ? ' (included in prices)' : ''}</dt><dd>{recon.mode === 'inclusive' ? <s className="muted">{formatINR(recon.chargesSum)}</s> : formatINR(recon.chargesSum)}</dd></div>
                 <div className="strong"><dt>Our total</dt><dd>{formatINR(recon.computedTotal)}</dd></div>
               </dl>
               <div className="printed">

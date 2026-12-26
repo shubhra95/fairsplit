@@ -68,6 +68,7 @@ export async function getDraft(env: Env, bill: BillRow): Promise<BillDraft> {
       isVoid: !!r.is_void,
       source: r.source,
       edited: !!r.edited,
+      kindBy: r.kind_by === 'user' ? 'user' : 'ai',
     })),
     charges: (charges.results as any[]).map((r): Charge => ({
       id: r.id,
@@ -109,9 +110,9 @@ export async function saveDraft(
   ];
   draft.items.forEach((i, pos) => {
     stmts.push(env.DB.prepare(
-      `INSERT INTO items (id, bill_id, position, printed_name, readable_name, qty, unit_price, amount, kind, confidence, is_void, source, edited)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(i.id, billId, pos, i.printedName, i.readableName, i.qty, i.unitPrice, i.amount, i.kind, i.confidence, i.isVoid ? 1 : 0, i.source, i.edited ? 1 : 0));
+      `INSERT INTO items (id, bill_id, position, printed_name, readable_name, qty, unit_price, amount, kind, confidence, is_void, source, edited, kind_by)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).bind(i.id, billId, pos, i.printedName, i.readableName, i.qty, i.unitPrice, i.amount, i.kind, i.confidence, i.isVoid ? 1 : 0, i.source, i.edited ? 1 : 0, i.kindBy === 'user' ? 'user' : 'ai'));
   });
   draft.charges.forEach((c, pos) => {
     stmts.push(env.DB.prepare(

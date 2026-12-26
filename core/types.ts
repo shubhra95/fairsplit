@@ -25,6 +25,8 @@ export interface Item {
   isVoid: boolean;
   source: Source;
   edited: boolean;
+  /** Who set the food/alcohol tag. 'user' tags are never overridden by the arithmetic. */
+  kindBy?: 'ai' | 'user';
 }
 
 export interface Charge {
@@ -60,4 +62,6 @@ export interface Reconciliation {
   flags: Record<string, FlagReason[]>; // item id -> reasons
   suggested: string[];         // item ids to check first when there is a gap
   showKind: boolean;           // whether food/alcohol tags matter on this bill
+  mode: 'added' | 'inclusive'; // inclusive: prices already include the charges, which are a breakdown
+  analysis: import('./analyze').Analysis;
 }

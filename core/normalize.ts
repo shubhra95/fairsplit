@@ -20,6 +20,8 @@ export type NormalizeResult =
 export const LIMITS = { items: 200, charges: 30, name: 120 };
 
 const SUMMARY_NAME = /^\s*(sub\s*-?\s*total|total|grand\s*total|net\s*(amount|payable|total)?|amount\s*payable|bill\s*total)\b/i;
+// Billing-software footer lines that are not items: "Food 0", "Soft Drinks 0", "Total Items: 60", "HSN/SAC", KOT numbers.
+const FOOTER_NAME = /^\s*(total\s*items?|items?\s*count|hsn|sac|kot|food|soft\s*drinks?|liquor|beverages?|bar)\s*[:/\-]?\s*(sac)?\s*[:\-]?\s*\d*\s*$/i;
 
 let counter = 0;
 export function newId(prefix: string): string {
@@ -74,7 +76,7 @@ export function normalizeExtraction(raw: RawExtraction): NormalizeResult {
     const printedName = str(r.printed_name) ?? str(r.name) ?? 'Item';
     const amount = toPaise(r.amount);
     // S11: summary lines that slipped into the items list, caught by name.
-    if (SUMMARY_NAME.test(printedName)) {
+    if (SUMMARY_NAME.test(printedName) || (FOOTER_NAME.test(printedName) && !amount)) {
       dropped.push(printedName);
       continue;
     }
@@ -91,6 +93,7 @@ export function normalizeExtraction(raw: RawExtraction): NormalizeResult {
       isVoid: r.is_void === true,
       source: 'ai',
       edited: false,
+      kindBy: 'ai',
     });
   }
 
@@ -156,6 +159,8 @@ export function validateDraft(d: BillDraft): string | null {
     if (typeof i.printedName !== 'string' || i.printedName.length > LIMITS.name) return 'Item name too long.';
     if (!isInt(i.amount) || !isInt(i.unitPrice)) return 'Invalid amount.';
     if (typeof i.qty !== 'number' || !(i.qty > 0) || i.qty > 1000) return 'Invalid quantity.';
+    if (!['food', 'alcohol', 'unclear'].includes(i.kind)) return 'Invalid item type.';
+    if (i.kindBy !== undefined && i.kindBy !== 'ai' && i.kindBy !== 'user') return 'Invalid item type source.';
   }
   for (const c of d.charges) {
     if (typeof c.label !== 'string' || c.label.length > LIMITS.name) return 'Charge label too long.';

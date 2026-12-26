@@ -142,10 +142,10 @@ describe('reconcile', () => {
     b.items.push({ ...b.items[0], id: 'v', amount: 99900, isVoid: true });
     expect(reconcile(b).state).toBe('ok');
   });
-  it('hides kind tags when there is no VAT line (T3)', () => {
+  it('keeps kind tags when there is no VAT line but GST covers only the food (rule 9)', () => {
     const b = sampleBill();
     b.charges = b.charges.filter((c) => c.type !== 'vat');
-    expect(reconcile(b).showKind).toBe(false);
+    expect(reconcile(b).showKind).toBe(true);
   });
   it('clears the low-confidence flag once a line is edited', () => {
     const b = sampleBill();

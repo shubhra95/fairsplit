@@ -1,6 +1,7 @@
 // Reconciliation: does what we read add up to what the bill printed?
 // The same function runs live in the browser and at confirm time on the server.
 import type { BillDraft, FlagReason, Reconciliation } from './types';
+import { analyze } from './analyze';
 
 /** ₹1 tolerance for unprinted rounding. */
 export const TOLERANCE = 100;
@@ -11,8 +12,12 @@ export function reconcile(bill: BillDraft): Reconciliation {
   const active = bill.items.filter((i) => !i.isVoid);
   const itemsSum = active.reduce((s, i) => s + (i.amount ?? 0), 0);
   const chargesSum = bill.charges.reduce((s, c) => s + (c.amount ?? 0), 0);
-  const computedTotal = itemsSum + chargesSum;
-  const showKind = bill.charges.some((c) => c.type === 'vat');
+  const analysis = analyze(bill);
+  const mode = analysis.mode;
+  // On a tax-inclusive bill the charge lines are a breakdown of the item prices, not extras.
+  const computedTotal = mode === 'inclusive' ? itemsSum : itemsSum + chargesSum;
+  const showKind = analysis.kindMatters;
+  const unresolved = new Set(analysis.unresolved);
 
   const flags: Record<string, FlagReason[]> = {};
   for (const item of active) {
@@ -23,7 +28,7 @@ export function reconcile(bill: BillDraft): Reconciliation {
     } else if (item.unitPrice !== null && Math.abs(item.qty * item.unitPrice - item.amount) > MATH_TOLERANCE) {
       reasons.push('math_mismatch');
     }
-    if (showKind && item.kind === 'unclear') reasons.push('kind_unclear');
+    if (showKind && unresolved.has(item.id)) reasons.push('kind_unclear');
     if (reasons.length) flags[item.id] = reasons;
   }
 
@@ -57,5 +62,5 @@ export function reconcile(bill: BillDraft): Reconciliation {
     }
   }
 
-  return { state, itemsSum, chargesSum, computedTotal, gap, subtotalGap, flags, suggested, showKind };
+  return { state, itemsSum, chargesSum, computedTotal, gap, subtotalGap, flags, suggested, showKind, mode, analysis };
 }
