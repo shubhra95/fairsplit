@@ -60,6 +60,8 @@ export default function NewBill() {
     if (files.length > room) setPickError(`Up to ${MAX_PHOTOS} photos per bill.`);
     const out: ProcessedPhoto[] = [];
     for (const f of list) {
+      const looksLikeImage = f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+      if (!looksLikeImage) { setPickError(`"${f.name}" isn't a photo. Choose a picture of the bill.`); continue; }
       try { out.push(await processPhoto(f)); } catch (e) { setPickError((e as Error).message); }
     }
     setPhotos((p) => [...p, ...out]);
@@ -238,9 +240,15 @@ export default function NewBill() {
               </label>
             )}
             <label className="btn block gallery-btn">
-              <input ref={galleryRef} type="file" accept="image/*" multiple onChange={(e) => onFiles(e.target.files)} disabled={processing} />
-              Choose from gallery
+              {/* No accept filter on purpose: on Android, an image filter opens Chrome's own photo picker, which needs
+                  Chrome to hold the phone's photo permission and fails with "denied permission" when it doesn't.
+                  Without the filter, the phone's standard file picker opens; it needs no permission. Files are checked below. */}
+              <input ref={galleryRef} type="file" multiple onChange={(e) => onFiles(e.target.files)} disabled={processing} />
+              Choose from gallery or files
             </label>
+            <p className="small muted picker-help">
+              Seeing a permission error on Android? Open your phone's <b>Settings → Apps → Chrome → Permissions → Photos and videos</b> and choose Allow.
+            </p>
           </div>
         )}
         {pickError && <p className="error-box" role="alert">{pickError}</p>}
