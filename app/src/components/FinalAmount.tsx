@@ -60,11 +60,11 @@ export default function FinalAmount({ draft, recon, update, billRef }: Props) {
               <NumField label="Items total" value={A} allowNegative onChange={(v) => v !== null && update(withItemsTotal(draft, v))} />
             </label>
             <label className="fa-row">
-              <span className="fa-label"><span className="fa-key">B</span> + Taxes and charges</span>
+              <span className="fa-label"><span className="fa-key">B</span> Taxes &amp; charges</span>
               <NumField label="Taxes and charges total" value={B} allowNegative onChange={(v) => v !== null && update(withChargesTotal(draft, v))} />
             </label>
             <label className="fa-row strong">
-              <span className="fa-label"><span className="fa-key">C</span> = Our total (A + B)</span>
+              <span className="fa-label"><span className="fa-key">C</span> Our total <span className="muted small">A + B</span></span>
               <NumField label="Our total" value={C} allowNegative onChange={(v) => v !== null && update(withChargesTotal(draft, v - A))} />
             </label>
           </>
