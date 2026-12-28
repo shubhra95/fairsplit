@@ -443,7 +443,7 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
         <button className="sp-undo" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))} aria-label="Undo your check">Undo</button>
       </span>
     );
-    note = <span className="small muted">Waiting for the payer to publish. Wrong share? Tap Undo.</span>;
+    note = <span className="small muted">Waiting for the payer. Share wrong? Tap Undo.</span>;
   } else if (owner) {
     label = 'Waiting for the table';
     note = <span className="small muted">Every item must be claimed before you can publish.</span>;
