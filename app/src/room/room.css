@@ -113,3 +113,8 @@
 .done-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--mint-bg); color: var(--mint); font-weight: 800; }
 .warn-text { color: #9a3412; }
 @media (prefers-color-scheme: dark) { .warn-text { color: #fdba74; } }
+.tabs button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.who-ticked { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.invite-more { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.invite-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
+.invite-more .invite { border-top: 0; padding-top: 4px; margin-top: 6px; }

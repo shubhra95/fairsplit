@@ -83,7 +83,7 @@ export function RoomSetup({ bill, onChange }: { bill: BillView; onChange: Change
         <span id="count-l">People paying, including you</span>
         <span className="counter">
           <button type="button" className="round" aria-label="One fewer" onClick={() => setCount(String(Math.max(1, (Number(count) || 2) - 1)))}>−</button>
-          <input inputMode="numeric" aria-labelledby="count-l" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="4" />
+          <input inputMode="numeric" aria-labelledby="count-l" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="?" />
           <button type="button" className="round" aria-label="One more" onClick={() => setCount(String(Math.min(MAX_PEOPLE, (Number(count) || 0) + 1)))}>+</button>
         </span>
         <span className="small muted">Leave out anyone who isn't paying, like the birthday person. We'll wait until this many people have joined and submitted.</span>
@@ -176,19 +176,25 @@ export function TableStrip({ bill, onEditCount }: { bill: BillView; onEditCount?
         <strong className="pct">{st.claimedPct}%</strong>
       </div>
       <p className="strip-facts small">
-        <span>{st.claimedPct === 100 ? 'All items claimed' : 'of the bill claimed'}</span>
+        <span>{Object.keys(st.items).length - st.unclaimed.length} of {Object.keys(st.items).length} items claimed</span>
         <span>{st.submitted} of {st.headCount ?? '?'} submitted</span>
         {st.itemsOk && st.peopleOk && <span>{st.checked} of {st.joined} checked</span>}
       </p>
       <p className="strip-next">{nextLine(room)}</p>
       {st.extraPeople > 0 && <p className="small warn-text">{st.joined} people joined, but the bill is for {st.headCount}. Make sure everyone listed was at the table.</p>}
-      {bill.isCreator && !published && (
-        <div className="invite">
-          <a className="btn primary small" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a>
-          <button className="btn small" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
-          {onEditCount && <button className="linkbtn small" onClick={onEditCount}>{st.headCount} paying · change</button>}
-        </div>
-      )}
+      {bill.isCreator && !published && (() => {
+        const actions = (
+          <div className="invite">
+            <a className="btn primary small" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a>
+            <button className="btn small" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
+            {onEditCount && <button className="linkbtn small" onClick={onEditCount}>{st.headCount} paying · change</button>}
+          </div>
+        );
+        // Once everyone is in, the invite tools fold away.
+        return st.joined < (st.headCount ?? 0) ? actions : (
+          <details className="invite-more"><summary className="small">Invite someone or change the head count</summary>{actions}</details>
+        );
+      })()}
     </section>
   );
 }
@@ -227,6 +233,12 @@ export function useMyTicks(bill: BillView, onChange: Change) {
 }
 export type Ticks = ReturnType<typeof useMyTicks>;
 
+/** Everyone's ticks, with mine as tapped on this phone (so totals update before the save finishes). */
+export function liveClaims(room: Room, ticks: Ticks | null) {
+  if (!ticks || !room.me) return room.claims;
+  return [...room.claims.filter((c) => c.participantId !== room.me), ...ticks.mine.map((itemId) => ({ participantId: room.me!, itemId }))];
+}
+
 /* ---------- Tab: Tick items ---------- */
 
 export function ItemsTab({ bill, ticks }: { bill: BillView; ticks: Ticks }) {
@@ -261,7 +273,7 @@ export function ItemsTab({ bill, ticks }: { bill: BillView; ticks: Ticks }) {
                   <span className="tick-name">{it.readableName || it.printedName || 'Item'}</span>
                   <span className="tick-meta">
                     {it.qty !== 1 && <span>{it.qty} × {formatINR(it.unitPrice)}</span>}
-                    {ids.length ? <AvatarStack room={room} ids={ids} /> : <span className="nobody">Nobody yet</span>}
+                    {ids.length ? <span className="who-ticked"><AvatarStack room={room} ids={ids} /><span>{ids.length} ticked</span></span> : <span className="nobody">Nobody yet</span>}
                   </span>
                 </span>
                 <span className="tick-amt">
@@ -368,7 +380,8 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
   const room = bill.room!;
   const st = room.status!;
   const draft = bill.draft!;
-  const shares = useMemo(() => roomShares(draft, room.people, room.claims), [draft, room.people, room.claims]);
+  const claims = liveClaims(room, ticks);
+  const shares = useMemo(() => roomShares(draft, room.people, claims), [draft, room.people, claims]);
   const me = room.people.find((p) => p.id === room.me) ?? null;
   const myShare = me ? shares.people[me.id] : null;
   const [busy, setBusy] = useState(false);

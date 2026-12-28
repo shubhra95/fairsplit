@@ -6,7 +6,7 @@ import Brand from '../components/Brand';
 import PhotoViewer from '../components/PhotoViewer';
 import ChargeNote from '../components/ChargeNote';
 import { api, ApiErr, localPhotos, type BillView } from '../api';
-import { ActionBar, ItemsTab, JoinCard, RoomSetup, SharesTab, TableStrip, useMyTicks } from '../room/Room';
+import { ActionBar, ItemsTab, JoinCard, liveClaims, RoomSetup, SharesTab, TableStrip, useMyTicks } from '../room/Room';
 
 type Tab = 'items' | 'shares' | 'bill';
 
@@ -59,7 +59,8 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
     : null;
   const active = d.items.filter((i) => !i.isVoid);
   const amount = finalAmount(r, d.totalPrinted).amount;
-  const unclaimedCount = room?.status?.unclaimed.length ?? 0;
+  const live = room ? liveClaims(room, member ? ticks : null) : [];
+  const unclaimedCount = room ? active.filter((i) => (i.amount ?? 0) !== 0 && !live.some((c) => c.itemId === i.id && room.people.some((p) => p.id === c.participantId))).length : 0;
 
   const tabs: { id: Tab; label: React.ReactNode }[] = [
     ...(member && !published ? [{ id: 'items' as Tab, label: <>Tick items{unclaimedCount > 0 && <span className="dot" aria-label={`${unclaimedCount} unclaimed`}>{unclaimedCount}</span>}</> }] : []),
