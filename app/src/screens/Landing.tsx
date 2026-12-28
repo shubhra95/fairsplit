@@ -21,44 +21,56 @@ export default function Landing() {
     }
   }
 
+  const lines: [string, string, string[]][] = [
+    ['Paneer tikka', '₹380', ['#c81d6b', '#0e9a72']],
+    ['Kingfisher Ultra ×3', '₹960', ['#ff8a00', '#3d5afe']],
+    ['Butter garlic naan ×4', '₹360', ['#c81d6b', '#ff8a00', '#0e9a72', '#3d5afe']],
+    ['Long Island iced tea', '₹650', ['#3d5afe']],
+  ];
+
   return (
     <>
       <Brand />
       <main className="page landing">
         <section className="hero">
-          <div>
-            <h1>Snap the bill. We read every line and check the total.</h1>
+          <div className="hero-copy">
+            <h1>Everyone ticks what they had. The bill splits itself.</h1>
             <p className="lede">
-              Take a photo of a restaurant bill. AI reads the items, quantities, prices, GST, VAT and service charge,
-              then checks it all adds up to the printed total, so you don't have to.
+              Snap the restaurant bill and share one link with the table. Each person ticks their items, sees their
+              share build live, and pays exactly that, with GST, liquor VAT and service charge split fairly.
             </p>
             <div className="row">
               <button className="btn primary" onClick={() => nav('/new')}>Split a bill</button>
               <button className="btn" onClick={sample} disabled={busy}>{busy ? 'Opening…' : 'Try a sample bill'}</button>
             </div>
             {err && <p className="error-box" role="alert">{err}</p>}
-            <p className="notice">No sign-up. Works on any phone browser.</p>
+            <p className="notice">No sign-up and no app to install. Works in any phone browser.</p>
           </div>
-          <figure className="receipt" aria-label="Example of a checked bill">
-            <div className="r-head mono">HOPPERS BREWHOUSE</div>
-            {[
-              ['PANEER TIKKA', '380'], ['VEG MNCH SP ×2', '360'], ['KF ULTRA 650 ×3', '960'], ['LIIT', '650'],
-            ].map(([n, a]) => (
-              <div className="r-line mono" key={n}><span>{n}</span><span>{a}</span></div>
-            ))}
-            <div className="r-line mono dim"><span>CGST + SGST</span><span>37</span></div>
-            <div className="r-line mono dim"><span>VAT on liquor</span><span>161</span></div>
-            <div className="r-total mono"><span>TOTAL</span><span>2,548</span></div>
-            <div className="r-badge">✓ Adds up to the printed total</div>
-            <figcaption className="small muted">Sample bill</figcaption>
+          <figure className="table-demo" aria-label="Example: four friends ticking items on a shared bill">
+            <div className="td-seats" aria-hidden="true">
+              {[['R', '#c81d6b'], ['A', '#ff8a00'], ['M', '#0e9a72'], ['K', '#3d5afe']].map(([n, c]) => (
+                <span key={n} className="td-avatar" style={{ background: c }}>{n}</span>
+              ))}
+            </div>
+            <div className="td-meter" aria-hidden="true"><span /></div>
+            <ul>
+              {lines.map(([name, amt, who]) => (
+                <li key={name}>
+                  <span className="td-name">{name}</span>
+                  <span className="td-who" aria-hidden="true">{who.map((c) => <i key={c} style={{ background: c }} />)}</span>
+                  <span className="td-amt">{amt}</span>
+                </li>
+              ))}
+            </ul>
+            <figcaption><strong>₹909.86</strong> is Riya's share, with taxes. <span className="muted">Sample bill</span></figcaption>
           </figure>
         </section>
 
-        <section className="steps">
+        <section className="steps" aria-label="How it works">
           {[
-            ['Snap', 'Take up to 3 photos of a long bill. They are shrunk on your phone before upload.'],
-            ['Check', 'Every line is checked against the printed subtotal and total. Anything off is highlighted.'],
-            ['Confirm', 'Fix a line in a tap, confirm, and the bill lives at its own link.'],
+            ['Snap the bill', 'AI reads every line, and we check it adds up to the printed total.'],
+            ['Share one link', 'Send it to the table on WhatsApp. Everyone joins with their name.'],
+            ['Tick and settle', 'Each person ticks what they had and checks their share. You publish the split.'],
           ].map(([t, d], i) => (
             <div className="step" key={t}>
               <span className="num">{i + 1}</span>
