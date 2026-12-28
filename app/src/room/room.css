@@ -118,3 +118,6 @@
 .invite-more { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .invite-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
 .invite-more .invite { border-top: 0; padding-top: 4px; margin-top: 6px; }
+.checked-stack { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.checked-stack .linkbtn { margin-top: 4px; font-weight: 700; }
+.checked-stack .tiny { font-size: 12px; line-height: 1.2; }

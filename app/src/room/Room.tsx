@@ -437,8 +437,14 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
       : <span className="small muted">Everyone has checked. Publishing locks the ticks.</span>;
   } else if (me) {
     label = 'Your share';
-    action = <span className="done-chip">✓ Checked</span>;
-    note = <span className="small muted">Waiting for the person who paid to publish. <button className="linkbtn small" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))}>Undo</button></span>;
+    action = (
+      <div className="checked-stack">
+        <span className="done-chip">✓ Checked</span>
+        <button className="linkbtn small" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))}>Undo check</button>
+        <span className="tiny muted">If your share looks wrong</span>
+      </div>
+    );
+    note = <span className="small muted">Waiting for the person who paid to publish.</span>;
   } else if (owner) {
     label = 'Waiting for the table';
     note = <span className="small muted">Every item must be claimed before you can publish.</span>;
