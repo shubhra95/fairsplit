@@ -176,9 +176,9 @@ export function TableStrip({ bill, onEditCount }: { bill: BillView; onEditCount?
         <strong className="pct">{st.claimedPct}%</strong>
       </div>
       <p className="strip-facts small">
-        <span>{Object.keys(st.items).length - st.unclaimed.length} of {Object.keys(st.items).length} items claimed</span>
-        <span>{st.submitted} of {st.headCount ?? '?'} submitted</span>
-        {st.itemsOk && st.peopleOk && <span>{st.checked} of {st.joined} checked</span>}
+        <span>{Object.keys(st.items).length - st.unclaimed.length}/{Object.keys(st.items).length} items claimed</span>
+        <span>{st.submitted}/{st.headCount ?? '?'} people submitted</span>
+        {st.itemsOk && st.peopleOk && <span>{st.checked}/{st.joined} people checked</span>}
       </p>
       <p className="strip-next">{nextLine(room)}</p>
       {st.extraPeople > 0 && <p className="small warn-text">{st.joined} people joined, but the bill is for {st.headCount}. Make sure everyone listed was at the table.</p>}
@@ -433,7 +433,7 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
         ? <button className="btn danger armed" disabled={busy} onClick={() => run(() => api.publish(bill.id, true))}>Tap again to publish</button>
         : <button className="btn" disabled={busy} onClick={() => setArm(true)}>Publish anyway</button>;
     note = missing
-      ? <span className="small warn-text">{!st.peopleOk ? `${st.submitted} of ${st.headCount} submitted. ` : ''}{st.checked < st.joined ? `Not checked yet: ${st.notChecked.join(', ')}.` : ''}</span>
+      ? <span className="small warn-text">{!st.peopleOk ? `${st.submitted}/${st.headCount} people submitted. ` : ''}{st.checked < st.joined ? `Not checked yet: ${st.notChecked.join(', ')}.` : ''}</span>
       : <span className="small muted">Everyone has checked. Publishing locks the ticks.</span>;
   } else if (me) {
     label = 'Your share';
