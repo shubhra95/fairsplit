@@ -143,3 +143,12 @@ export function reconcile(bill: BillDraft): Reconciliation {
 
   return { state, itemsSum, chargesSum, computedTotal, gap, subtotalGap, flags, suggested, showKind, lineNotes, mode, analysis };
 }
+
+/**
+ * The amount that will be split. When our calculation matches the bill (within ₹1), it's the bill's
+ * amount and the rounding is shared; otherwise it's our calculation, and the mismatch is shown.
+ */
+export function finalAmount(r: Reconciliation, billAmount: number | null): { amount: number; basis: 'bill' | 'ours'; rounding: number } {
+  if (billAmount !== null && r.state === 'ok') return { amount: billAmount, basis: 'bill', rounding: billAmount - r.computedTotal };
+  return { amount: r.computedTotal, basis: 'ours', rounding: 0 };
+}

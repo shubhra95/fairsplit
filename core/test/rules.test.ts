@@ -1,6 +1,6 @@
 // Tax and charge rules (PRD "Tax and charge rules"), tested on real bills and worked examples.
 import { describe, expect, it } from 'vitest';
-import { allocate, normalizeExtraction, reconcile, splitBill, splitEqually, SAMPLE_READING, type BillDraft, type Item, type Charge } from '../index';
+import { allocate, finalAmount, isChargesAdj, isItemsAdj, normalizeExtraction, reconcile, splitBill, splitEqually, withChargesTotal, withItemsTotal, SAMPLE_READING, type BillDraft, type Item, type Charge } from '../index';
 
 let n = 0;
 const item = (name: string, amount: number, kind: Item['kind'] = 'food', qty = 1): Item => ({
@@ -182,5 +182,33 @@ describe('Sample bill and helpers', () => {
     expect(allocate(-100, [1, 1, 1])).toEqual([-34, -33, -33]);
     expect(allocate(1000, [0, 0])).toEqual([500, 500]);
     expect(Object.values(splitEqually(1001, ['a', 'b', 'c'])).reduce((a, b) => a + b, 0)).toBe(1001);
+  });
+});
+
+describe('Final amount block: editable totals', () => {
+  const base = () => bill([item('DOSA', 100), item('COFFEE', 50)], [charge('CGST 2.5%', 'cgst', 3.75), charge('SGST 2.5%', 'sgst', 3.75)], 157.5);
+  it('matches the bill: the final amount is the bill amount', () => {
+    const b = base();
+    expect(finalAmount(reconcile(b), b.totalPrinted)).toEqual({ amount: 15750, basis: 'bill', rounding: 0 });
+  });
+  it('rounding within ₹1: split the bill amount, rounding shared', () => {
+    const b = { ...base(), totalPrinted: 15800 };
+    expect(finalAmount(reconcile(b), b.totalPrinted)).toMatchObject({ amount: 15800, basis: 'bill', rounding: 50 });
+  });
+  it('mismatch: our calculation is what gets split', () => {
+    const b = { ...base(), totalPrinted: 20000 };
+    expect(finalAmount(reconcile(b), b.totalPrinted)).toMatchObject({ amount: 15750, basis: 'ours' });
+  });
+  it('typing A adds one items adjustment, and typing it back removes it', () => {
+    const b = withItemsTotal(base(), 20000);
+    expect(b.items.filter(isItemsAdj).map((i) => i.amount)).toEqual([5000]);
+    expect(reconcile(b).itemsSum).toBe(20000);
+    expect(withItemsTotal(withItemsTotal(b, 22000), 15000).items.filter(isItemsAdj)).toEqual([]);
+  });
+  it('typing B adds one charges adjustment, shared by everyone', () => {
+    const b = withChargesTotal(base(), 1000);
+    const adj = b.charges.find(isChargesAdj)!;
+    expect(adj.amount).toBe(250);
+    expect(reconcile(b).analysis.charges[adj.id].parts[0].group).toBe('all');
   });
 });

@@ -124,3 +124,25 @@ input:focus, select:focus { border-color: var(--calm); outline: none; box-shadow
 .ok-tick { color: var(--ok, #2f7d4f); }
 .included-note { margin: 0 0 8px; }
 .line-note { color: var(--muted, #5f6670); background: var(--surface-2, #f1f3f5); border-radius: 6px; padding: 2px 8px; }
+
+/* Final amount to split (above Confirm) */
+.final-amount { border: 1.5px solid var(--line, #dde1e6); }
+.final-amount.mismatch { border-color: var(--bad, #b3261e); }
+.fa-head { text-align: center; padding-bottom: 12px; border-bottom: 1px dashed var(--line, #dde1e6); margin-bottom: 12px; }
+.fa-head h2 { margin: 0 0 4px; font-size: 1rem; }
+.fa-big { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.fa-head p { margin: 4px 0 0; }
+.fa-sub { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #5f6670); margin: 0 0 8px; }
+.fa-rows { display: grid; gap: 8px; }
+.fa-row { display: grid; grid-template-columns: 1fr 9.5rem; align-items: center; gap: 10px; }
+.fa-row input { text-align: right; font-variant-numeric: tabular-nums; }
+.fa-row.strong .fa-label { font-weight: 700; }
+.fa-row.bill { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line, #dde1e6); font-weight: 600; }
+.fa-key { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--surface-2, #f1f3f5); font-size: 0.75rem; font-weight: 700; margin-right: 6px; }
+.fa-included { text-align: right; color: var(--muted, #5f6670); }
+.fa-status { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; }
+.fa-status.ok { background: #e7f4ec; color: #1f5f3a; }
+.fa-status.bad { background: #fbe9e7; color: #8c1d18; }
+.fa-status.warn { background: #fff4e0; color: #7a4a00; }
+.fa-adj { margin: 10px 0 0; }
+.warn-text { color: #8c1d18; }

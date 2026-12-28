@@ -5,6 +5,7 @@ import {
   type BillDraft, type Charge, type ChargeType, type FlagReason, type Item,
 } from '@core';
 import ChargeNote from '../components/ChargeNote';
+import FinalAmount from '../components/FinalAmount';
 import Brand from '../components/Brand';
 import Banner from '../components/Banner';
 import NumField from '../components/NumField';
@@ -378,31 +379,14 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
               <button className="btn block add" onClick={() => update({ ...draft, charges: [...draft.charges, blankCharge()] })}>+ Add tax or charge</button>
             </section>
 
-            <section className="totals card" aria-labelledby="totals-h">
-              <h2 id="totals-h">Totals</h2>
-              <dl>
-                <div><dt>Items</dt><dd>{formatINR(recon.itemsSum)}</dd></div>
-                <div><dt>Taxes and charges{recon.mode === 'inclusive' ? ' (included in prices)' : ''}</dt><dd>{recon.mode === 'inclusive' ? <s className="muted">{formatINR(recon.chargesSum)}</s> : formatINR(recon.chargesSum)}</dd></div>
-                <div className="strong"><dt>Our total</dt><dd>{formatINR(recon.computedTotal)}</dd></div>
-              </dl>
-              <div className="printed">
-                <label className="field"><span>Subtotal printed on the bill</span>
-                  <NumField label="Printed subtotal" value={draft.subtotalPrinted} placeholder="optional" onChange={(v) => update({ ...draft, subtotalPrinted: v })} />
-                </label>
-                <div ref={totalRef}>
-                  <label className="field"><span>Total printed on the bill</span>
-                    <NumField label="Printed total" value={draft.totalPrinted} placeholder="from the bill" onChange={(v) => update({ ...draft, totalPrinted: v })} />
-                  </label>
-                </div>
-              </div>
-            </section>
+            <FinalAmount draft={draft} recon={recon} update={update} billRef={totalRef} />
 
             <div className="confirm-bar">
               {armed && recon.state !== 'ok' && (
                 <p className="small arm-note" role="alert">
                   {recon.state === 'unverified'
-                    ? 'There is no printed total to check against.'
-                    : `The lines are ${formatINR(Math.abs(recon.gap))} ${recon.state === 'missing' ? 'short of' : 'over'} the printed total.`}{' '}
+                    ? 'There is no bill amount to check our calculation against.'
+                    : `Our calculation is ${formatINR(Math.abs(recon.gap))} ${recon.state === 'missing' ? 'less than' : 'more than'} the bill amount. We'll split our calculation of ${formatINR(recon.computedTotal)}.`}{' '}
                   Tap again to confirm anyway.
                 </p>
               )}

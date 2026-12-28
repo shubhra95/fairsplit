@@ -1,6 +1,6 @@
 // Confirmed summary (frontend doc: Block 1 screen 4). Everyone with the link sees this.
 import { useMemo, useState } from 'react';
-import { formatINR } from '@core';
+import { finalAmount, formatINR } from '@core';
 import Brand from '../components/Brand';
 import PhotoViewer from '../components/PhotoViewer';
 import ChargeNote from '../components/ChargeNote';
@@ -83,7 +83,10 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
             ))}
           </ul>
           {r.mode === 'inclusive' && <p className="small muted">The prices already include these charges, so they aren't added again.</p>}
-          <div className="sum-total"><span>Total</span><span>{formatINR(d.totalPrinted ?? r.computedTotal)}</span></div>
+          <div className="sum-total"><span>Final amount to split</span><span>{formatINR(finalAmount(r, d.totalPrinted).amount)}</span></div>
+          {d.totalPrinted !== null && r.state !== 'ok' && (
+            <p className="small warn-text">Our calculation is {formatINR(r.computedTotal)}; the bill asks for {formatINR(d.totalPrinted)}. The split uses our calculation.</p>
+          )}
         </section>
 
         {photoUrls.length > 0 && <button className="btn block" onClick={() => setViewer(true)}>View bill photo{photoUrls.length > 1 ? 's' : ''}</button>}

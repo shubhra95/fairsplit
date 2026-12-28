@@ -16,22 +16,22 @@ export default function Banner({ r, total, onAddItem, onFocusTotal }: {
       tone = 'ok';
       title = 'Adds up';
       body = r.mode === 'inclusive'
-        ? <>The items alone match the printed total of {formatINR(total)}: the prices already include the taxes and charges.</>
-        : <>Matches the printed total of {formatINR(total)}.</>;
+        ? <>The items alone match the bill amount of {formatINR(total)}: the prices already include the taxes and charges.</>
+        : <>Matches the bill amount of {formatINR(total)}.</>;
       break;
     case 'missing':
       tone = 'bad';
       title = `${formatINR(r.gap)} missing`;
-      body = <>The bill's total is {formatINR(r.gap)} more than these lines add up to. Check the highlighted lines, or add one you can see on the bill.</>;
+      body = <>The bill asks for {formatINR(r.gap)} more than these lines add up to. Check the highlighted lines, or add one you can see on the bill.</>;
       break;
     case 'extra':
       tone = 'bad';
       title = `${formatINR(-r.gap)} extra`;
-      body = <>These lines add up to {formatINR(-r.gap)} more than the bill's total. A line may be misread, or not on the bill.</>;
+      body = <>These lines add up to {formatINR(-r.gap)} more than the bill asks for. A line may be misread, or not on the bill.</>;
       break;
     case 'unverified':
       title = "Couldn't verify";
-      body = <>No printed total was found. Enter the total from the bill to check it.</>;
+      body = <>We couldn't find the amount the bill asks you to pay. Type it in the summary at the bottom to check our calculation.</>;
       break;
     case 'empty':
       title = 'No items yet';
@@ -60,7 +60,7 @@ export default function Banner({ r, total, onAddItem, onFocusTotal }: {
         )}
       </div>
       {r.state === 'missing' && onAddItem && <button className="btn small" onClick={onAddItem}>Add item</button>}
-      {r.state === 'unverified' && onFocusTotal && <button className="btn small" onClick={onFocusTotal}>Enter total</button>}
+      {r.state === 'unverified' && onFocusTotal && <button className="btn small" onClick={onFocusTotal}>Enter bill amount</button>}
     </div>
   );
 }
