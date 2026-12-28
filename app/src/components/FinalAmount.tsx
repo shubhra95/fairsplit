@@ -12,6 +12,8 @@ interface Props {
 
 export default function FinalAmount({ draft, recon, update, billRef }: Props) {
   const inclusive = recon.mode === 'inclusive';
+  // Taxes get their own row only when the bill adds them on top of the item prices.
+  const separateTaxes = !inclusive && draft.charges.some((c) => (c.amount ?? 0) !== 0);
   const A = recon.itemsSum;
   const B = recon.chargesSum;
   const C = recon.computedTotal;
@@ -51,26 +53,27 @@ export default function FinalAmount({ draft, recon, update, billRef }: Props) {
 
       <h3 className="fa-sub">Our calculation</h3>
       <div className="fa-rows">
-        <label className="fa-row">
-          <span className="fa-label"><span className="fa-key">A</span> Items</span>
-          <NumField label="Items total" value={A} allowNegative onChange={(v) => v !== null && update(withItemsTotal(draft, v))} />
-        </label>
-        {inclusive ? (
-          <div className="fa-row">
-            <span className="fa-label"><span className="fa-key">B</span> Taxes and charges</span>
-            <span className="fa-included small">{formatINR(B)} already in the item prices, not added again</span>
-          </div>
+        {separateTaxes ? (
+          <>
+            <label className="fa-row">
+              <span className="fa-label"><span className="fa-key">A</span> Items</span>
+              <NumField label="Items total" value={A} allowNegative onChange={(v) => v !== null && update(withItemsTotal(draft, v))} />
+            </label>
+            <label className="fa-row">
+              <span className="fa-label"><span className="fa-key">B</span> + Taxes and charges</span>
+              <NumField label="Taxes and charges total" value={B} allowNegative onChange={(v) => v !== null && update(withChargesTotal(draft, v))} />
+            </label>
+            <label className="fa-row strong">
+              <span className="fa-label"><span className="fa-key">C</span> = Our total (A + B)</span>
+              <NumField label="Our total" value={C} allowNegative onChange={(v) => v !== null && update(withChargesTotal(draft, v - A))} />
+            </label>
+          </>
         ) : (
-          <label className="fa-row">
-            <span className="fa-label"><span className="fa-key">B</span> + Taxes and charges</span>
-            <NumField label="Taxes and charges total" value={B} allowNegative onChange={(v) => v !== null && update(withChargesTotal(draft, v))} />
+          <label className="fa-row strong">
+            <span className="fa-label">Items total, taxes included</span>
+            <NumField label="Items total, taxes included" value={C} allowNegative onChange={(v) => v !== null && update(withItemsTotal(draft, v))} />
           </label>
         )}
-        <label className="fa-row strong">
-          <span className="fa-label"><span className="fa-key">C</span> = {inclusive ? 'Our total (A)' : 'Our total (A + B)'}</span>
-          <NumField label="Our total" value={C} allowNegative
-            onChange={(v) => v !== null && update(inclusive ? withItemsTotal(draft, v) : withChargesTotal(draft, v - A))} />
-        </label>
         <div className="fa-row bill" ref={billRef}>
           <label className="fa-label" htmlFor="fa-bill">The bill asks you to pay</label>
           <NumField label="Amount the bill asks you to pay" value={D} placeholder="from the bill" onChange={(v) => update({ ...draft, totalPrinted: v })} />
