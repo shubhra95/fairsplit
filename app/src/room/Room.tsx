@@ -287,7 +287,8 @@ export function ClaimList({ bill, onChange }: { bill: BillView; onChange: (b: Bi
 
 /* ---------- Everyone's share, live; check your own ---------- */
 
-function ShareBreakdown({ share }: { share: RoomShare }) {
+function ShareBreakdown({ share, draft, inclusive }: { share: RoomShare; draft: BillDraft; inclusive: boolean }) {
+  const charges = draft.charges.filter((c) => (share.charges[c.id] ?? 0) !== 0);
   return (
     <div className="breakdown small">
       <ul>
@@ -299,7 +300,17 @@ function ShareBreakdown({ share }: { share: RoomShare }) {
           </li>
         ))}
         {share.lines.length === 0 && <li><span className="muted">No items ticked</span><span /><span>{formatINR(0)}</span></li>}
-        <li className="sub"><span>Taxes and charges, their share</span><span /><span>{formatINR(share.taxes)}</span></li>
+        {charges.map((c, k) => (
+          <li key={c.id} className={k === 0 ? 'sub' : ''}>
+            <span>{c.label || 'Charge'}</span>
+            <span className="muted">their share</span>
+            <span>{formatINR(share.charges[c.id])}</span>
+          </li>
+        ))}
+        {share.rounding !== 0 && (
+          <li className={charges.length ? '' : 'sub'}><span>Rounding</span><span /><span>{formatINR(share.rounding)}</span></li>
+        )}
+        {inclusive && <li className="sub"><span className="muted">Taxes are included in the item prices</span><span /><span /></li>}
       </ul>
     </div>
   );
@@ -347,7 +358,7 @@ export function Shares({ bill, onChange }: { bill: BillView; onChange: (b: BillV
                 <span className="tag small">{checked ? '✓ checked' : p.submittedAt ? 'submitted' : 'ticking…'}</span>
                 <strong>{formatINR(s.total)}</strong>
               </button>
-              {open === p.id && <ShareBreakdown share={s} />}
+              {open === p.id && <ShareBreakdown share={s} draft={draft} inclusive={bill.reconciliation?.mode === 'inclusive'} />}
             </li>
           );
         })}
@@ -358,7 +369,7 @@ export function Shares({ bill, onChange }: { bill: BillView; onChange: (b: BillV
               <span className="tag small warn">needs someone</span>
               <strong>{formatINR(shares.unclaimed.total)}</strong>
             </button>
-            {open === UNCLAIMED && <ShareBreakdown share={shares.unclaimed} />}
+            {open === UNCLAIMED && <ShareBreakdown share={shares.unclaimed} draft={draft} inclusive={bill.reconciliation?.mode === 'inclusive'} />}
           </li>
         )}
       </ul>
