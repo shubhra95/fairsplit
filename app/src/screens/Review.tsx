@@ -43,6 +43,9 @@ type SaveState = 'saved' | 'saving' | 'pending' | 'offline' | 'error';
 
 export default function Review({ bill, manual, onConfirmed }: { bill: BillView; manual: boolean; onConfirmed: (b: BillView) => void }) {
   const storeKey = `bill:${bill.id}:draft`;
+  // Lines show as one compact row; tapping opens the edit boxes. Lines that need attention start open.
+  const [openRows, setOpenRows] = useState<Set<string>>(new Set());
+  const toggleRow = (id: string) => setOpenRows((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [draft, setDraft] = useState<BillDraft>(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(storeKey) ?? 'null');
@@ -278,6 +281,27 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 {draft.items.map((it) => {
                   const reasons = recon.flags[it.id] ?? [];
                   const cls = ['line', reasons.length ? 'flagged' : '', suggested.has(it.id) ? 'suggested' : '', it.isVoid ? 'void' : ''].join(' ');
+                  const needs = reasons.length > 0 || suggested.has(it.id) || recon.analysis.unresolved.includes(it.id) || it.amount === null || (it.source === 'user' && !it.printedName);
+                  if (!needs && !openRows.has(it.id)) {
+                    const eff = recon.analysis.kinds[it.id] ?? 'food';
+                    return (
+                      <li key={it.id} id={`row-${it.id}`} className={`${cls} compact`}>
+                        <button className="line-compact" onClick={() => toggleRow(it.id)} aria-label={`Edit ${it.readableName || it.printedName || 'item'}`}>
+                          <span className="lc-name">
+                            <strong>{it.readableName || it.printedName || 'Item'}</strong>
+                            <span className="small muted">
+                              {it.qty !== 1 ? `${it.qty} × ${formatINR(it.unitPrice)}` : it.readableName ? it.printedName : ''}
+                              {recon.showKind && !it.isVoid && eff === 'alcohol' ? ' · Alcohol' : ''}
+                              {it.isVoid ? ' · Void, not counted' : ''}
+                              {recon.lineNotes[it.id] ? ' · tax included ✓' : ''}
+                            </span>
+                          </span>
+                          <span className="lc-amt">{formatINR(it.amount)}</span>
+                          <span className="lc-edit" aria-hidden="true">Edit</span>
+                        </button>
+                      </li>
+                    );
+                  }
                   return (
                     <li key={it.id} id={`row-${it.id}`} className={cls}>
                       <div className="line-top">
@@ -338,6 +362,7 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                         })()}
                         {reasons.map((r) => <span key={r} className="flag">{flagText(r, it)}</span>)}
                         {!reasons.length && suggested.has(it.id) && <span className="flag soft">Check this line against the photo.</span>}
+                        {openRows.has(it.id) && !needs && <button className="linkbtn small done-edit" onClick={() => toggleRow(it.id)}>Done</button>}
                       </div>
                     </li>
                   );
@@ -346,11 +371,11 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
               <button className="btn block add" onClick={addItem}>+ Add item</button>
             </section>
 
-            <section aria-labelledby="charges-h">
-              <div className="section-head">
-                <h2 id="charges-h">Taxes and charges</h2>
+            <details className="charges-section" open={draft.charges.length === 0 || draft.charges.some((c) => c.confidence === 'low' && !c.edited) || undefined}>
+              <summary className="section-head">
+                <h2 id="charges-h">Taxes and charges <span className="count">{draft.charges.length}</span></h2>
                 <span className="muted small">Sum {formatINR(recon.chargesSum)}</span>
-              </div>
+              </summary>
               {recon.mode === 'inclusive' && (
                 <p className="small muted included-note">These are already included in the item prices, so they are not added again. Everyone just pays for what they had.</p>
               )}
@@ -377,7 +402,7 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 ))}
               </ul>
               <button className="btn block add" onClick={() => update({ ...draft, charges: [...draft.charges, blankCharge()] })}>+ Add tax or charge</button>
-            </section>
+            </details>
 
             <FinalAmount draft={draft} recon={recon} update={update} billRef={totalRef} />
 

@@ -192,3 +192,17 @@ input, select { border-radius: 12px; border-width: 2px; background: var(--surfac
 .progress { background: var(--saffron-bg); }
 .progress span { background: var(--saffron); }
 .spinner { border-color: var(--saffron-bg); border-top-color: var(--calm); }
+/* Review: compact lines that open for editing */
+.line.compact { padding: 0; }
+.line-compact { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 14px; min-height: 58px;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.lc-name { display: grid; line-height: 1.25; }
+.lc-name strong { overflow-wrap: anywhere; }
+.lc-amt { font-weight: 700; }
+.lc-edit { color: var(--calm); font-weight: 700; font-size: 14px; }
+.done-edit { margin-left: auto; }
+.charges-section { margin-top: 6px; }
+.charges-section > summary { list-style: none; cursor: pointer; }
+.charges-section > summary::-webkit-details-marker { display: none; }
+.charges-section > summary h2::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-4px); }
+.charges-section[open] > summary h2::after { transform: rotate(-135deg) translateY(-1px); }
