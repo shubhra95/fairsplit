@@ -118,14 +118,6 @@
 .invite-more { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .invite-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
 .invite-more .invite { border-top: 0; padding-top: 4px; margin-top: 6px; }
-.status-pill { display: inline-flex; align-items: stretch; min-height: 44px; border-radius: 999px; background: var(--mint-bg); overflow: hidden; }
-.sp-state { display: inline-flex; align-items: center; padding: 0 12px 0 16px; color: var(--mint); font-weight: 800; white-space: nowrap; }
-.sp-undo { border: 0; border-left: 1px solid color-mix(in srgb, var(--mint) 25%, transparent); background: none; padding: 0 16px 0 12px;
-  font: inherit; font-weight: 700; color: var(--calm); cursor: pointer; }
-.sp-undo:hover { background: color-mix(in srgb, var(--mint) 10%, transparent); }
-.sp-undo:focus-visible { outline: 2px solid var(--calm); outline-offset: -2px; }
-.sp-undo:disabled { opacity: .5; cursor: default; }
-.strip-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; }
-.strip-stats > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--panel); }
-.strip-stats dd { order: -1; margin: 0; line-height: 1.1; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.strip-stats dt { font-size: 12px; color: var(--muted); line-height: 1.2; }
+.small-chip { min-height: 36px; padding: 0 14px; font-size: 15px; }
+.note-split { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.linkbtn.inline { min-height: 0; padding: 0; font-size: inherit; font-weight: 700; }

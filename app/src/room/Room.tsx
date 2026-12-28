@@ -437,13 +437,13 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
       : <span className="small muted">Everyone has checked. Publishing locks the ticks.</span>;
   } else if (me) {
     label = 'Your share';
-    action = (
-      <span className="status-pill" role="group" aria-label="Your check">
-        <span className="sp-state">✓ Checked</span>
-        <button className="sp-undo" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))} aria-label="Undo your check">Undo</button>
+    action = <span className="done-chip small-chip">✓ Checked</span>;
+    note = (
+      <span className="note-split small muted">
+        <span>Waiting for the payer to publish.</span>
+        <span>Share wrong? <button className="linkbtn inline" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))}>Undo</button></span>
       </span>
     );
-    note = <span className="small muted">Waiting for the payer. Share wrong? Tap Undo.</span>;
   } else if (owner) {
     label = 'Waiting for the table';
     note = <span className="small muted">Every item must be claimed before you can publish.</span>;
