@@ -121,3 +121,7 @@
 .small-chip { min-height: 36px; padding: 0 14px; font-size: 15px; }
 .note-split { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .linkbtn.inline { min-height: 0; padding: 0; font-size: inherit; font-weight: 700; }
+.strip-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; }
+.strip-stats > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--panel); }
+.strip-stats dd { order: -1; margin: 0; line-height: 1.1; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.strip-stats dt { font-size: 12px; color: var(--muted); line-height: 1.2; }
