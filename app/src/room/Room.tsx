@@ -273,7 +273,7 @@ function ClaimRow({ item, me, mine, all, nameOf, onSet }: {
             <span className="small muted">of {item.qty}{maxMine < item.qty ? ` · ${maxMine - myUnits} left` : ''}</span>
           </div>
         )}
-        {units && !shared && myUnits === 0 && (
+        {units && !shared && myUnits === 0 && maxMine > 0 && (
           <button className="link small" onClick={() => onSet(null)}>We shared these</button>
         )}
       </div>
