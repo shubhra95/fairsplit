@@ -118,6 +118,10 @@
 .invite-more { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .invite-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
 .invite-more .invite { border-top: 0; padding-top: 4px; margin-top: 6px; }
-.checked-stack { display: grid; justify-items: center; gap: 2px; text-align: center; }
-.checked-stack .linkbtn { margin-top: 4px; font-weight: 700; }
-.checked-stack .tiny { font-size: 12px; line-height: 1.2; }
+.status-pill { display: inline-flex; align-items: stretch; min-height: 44px; border-radius: 999px; background: var(--mint-bg); overflow: hidden; }
+.sp-state { display: inline-flex; align-items: center; padding: 0 12px 0 16px; color: var(--mint); font-weight: 800; white-space: nowrap; }
+.sp-undo { border: 0; border-left: 1px solid color-mix(in srgb, var(--mint) 25%, transparent); background: none; padding: 0 16px 0 12px;
+  font: inherit; font-weight: 700; color: var(--calm); cursor: pointer; }
+.sp-undo:hover { background: color-mix(in srgb, var(--mint) 10%, transparent); }
+.sp-undo:focus-visible { outline: 2px solid var(--calm); outline-offset: -2px; }
+.sp-undo:disabled { opacity: .5; cursor: default; }
