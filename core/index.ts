@@ -6,3 +6,4 @@ export * from './sample';
 export * from './analyze';
 export * from './split';
 export * from './adjust';
+export * from './claims';

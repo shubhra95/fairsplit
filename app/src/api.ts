@@ -1,5 +1,5 @@
 // All calls to the backend go through here (frontend doc: "State, data flow and API usage").
-import type { BillDraft, Reconciliation } from '@core';
+import type { BillDraft, ItemClaim, Reconciliation, RoomPerson, RoomStatus } from '@core';
 
 export interface BillView {
   id: string;
@@ -13,6 +13,13 @@ export interface BillView {
   photos: { position: number; expired: boolean }[];
   draft: BillDraft | null;
   reconciliation: Reconciliation | null;
+  room: {
+    headCount: number | null;
+    people: RoomPerson[];
+    claims: ItemClaim[];
+    me: string | null;
+    status: RoomStatus | null;
+  } | null;
 }
 
 export class ApiErr extends Error {
@@ -51,10 +58,21 @@ export function saveToken(billId: string, token: string) {
 /** Local photo copies so the creator doesn't download what they just uploaded. */
 export const localPhotos = new Map<string, string[]>();
 
+/** This device's place in a bill room: the token that lets it edit its own claims. */
+export function participantToken(billId: string): string | null {
+  return memoryTokens.get(`p:${billId}`) ?? safeGet(`bill:${billId}:participant`);
+}
+export function saveParticipantToken(billId: string, token: string) {
+  memoryTokens.set(`p:${billId}`, token);
+  safeSet(`bill:${billId}:participant`, token);
+}
+
 function headers(billId?: string, extra: Record<string, string> = {}): Record<string, string> {
   const h: Record<string, string> = { 'x-device-id': deviceId(), ...extra };
   const t = billId ? tokenFor(billId) : null;
   if (t) h['x-creator-token'] = t;
+  const p = billId ? participantToken(billId) : null;
+  if (p) h['x-participant-token'] = p;
   return h;
 }
 
@@ -88,6 +106,14 @@ export const api = {
   confirm: (id: string) => call<BillView>('POST', `/api/bills/${id}/confirm`, { billId: id }),
   reopen: (id: string) => call<BillView>('POST', `/api/bills/${id}/reopen`, { billId: id }),
   remove: (id: string) => call<{ deleted: boolean }>('DELETE', `/api/bills/${id}`, { billId: id }),
+  setHeadCount: (id: string, headCount: number) => call<BillView>('PUT', `/api/bills/${id}/headcount`, { billId: id, body: { headCount } }),
+  async join(id: string, name: string): Promise<BillView> {
+    const r = await call<{ participantToken: string; bill: BillView }>('POST', `/api/bills/${id}/join`, { billId: id, body: { name } });
+    saveParticipantToken(id, r.participantToken);
+    return r.bill;
+  },
+  saveClaims: (id: string, claims: { itemId: string; units: number | null }[], submit = false) =>
+    call<BillView>('PUT', `/api/bills/${id}/claims`, { billId: id, body: { claims, submit } }),
   photoUrl: (id: string, pos: number) => `/api/bills/${id}/photos/${pos}`,
 
   /** Upload one photo as raw bytes, reporting progress; retries twice on network errors (PRD R5). */

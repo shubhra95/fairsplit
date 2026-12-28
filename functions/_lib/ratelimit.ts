@@ -4,6 +4,7 @@ import type { Env } from './env';
 
 export const SCAN_LIMITS = { device: 10, ip: 30 };
 export const CREATE_LIMITS = { device: 40, ip: 120 };
+export const JOIN_LIMITS = { device: 30, ip: 150 };
 
 function todayKey(): { day: string; resetsAt: number } {
   const now = new Date();
@@ -13,8 +14,8 @@ function todayKey(): { day: string; resetsAt: number } {
 }
 
 /** Fixed daily window counters per device and per IP. Throws rate_limited when over. */
-export async function checkLimit(env: Env, request: Request, kind: 'scan' | 'create'): Promise<void> {
-  const limits = kind === 'scan' ? SCAN_LIMITS : CREATE_LIMITS;
+export async function checkLimit(env: Env, request: Request, kind: 'scan' | 'create' | 'join'): Promise<void> {
+  const limits = kind === 'scan' ? SCAN_LIMITS : kind === 'join' ? JOIN_LIMITS : CREATE_LIMITS;
   const { day, resetsAt } = todayKey();
   const device = (request.headers.get('x-device-id') ?? 'none').slice(0, 64);
   const ip = request.headers.get('cf-connecting-ip') ?? 'local';
@@ -36,7 +37,7 @@ export async function checkLimit(env: Env, request: Request, kind: 'scan' | 'cre
       const retry = Math.max(60, Math.round((resetsAt - Date.now()) / 1000));
       throw new ApiError(
         'rate_limited',
-        kind === 'scan' ? "You've reached today's scan limit. You can still type a bill in." : 'Too many bills today. Try again tomorrow.',
+        kind === 'scan' ? "You've reached today's scan limit. You can still type a bill in." : kind === 'join' ? 'Too many joins from this phone today. Try again tomorrow.' : 'Too many bills today. Try again tomorrow.',
         { 'retry-after': String(retry) },
       );
     }

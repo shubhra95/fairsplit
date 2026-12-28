@@ -5,6 +5,7 @@ import Brand from '../components/Brand';
 import PhotoViewer from '../components/PhotoViewer';
 import ChargeNote from '../components/ChargeNote';
 import { api, ApiErr, localPhotos, type BillView } from '../api';
+import { ClaimList, JoinCard, RoomCheck, RoomSetup, ShareCard } from '../room/Room';
 
 export default function Summary({ bill, onChange, onDeleted }: { bill: BillView; onChange: (b: BillView) => void; onDeleted: () => void }) {
   const [viewer, setViewer] = useState(false);
@@ -12,6 +13,11 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [editCount, setEditCount] = useState(false);
+  const room = bill.room;
+  const member = !!room?.me;
+  const ownerIn = !!room?.people.some((p) => p.isOwner);
+  const needsSetup = bill.isCreator && room && (!ownerIn || room.headCount === null || editCount);
   const d = bill.draft!;
   const r = bill.reconciliation!;
   const verified = r.state === 'ok';
@@ -24,6 +30,8 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
   const photoExpired = bill.photos.length > 0 && photoUrls.length === 0;
 
   async function reopen() {
+    const joined = room?.people.length ?? 0;
+    if (joined > 0 && !window.confirm(`${joined} ${joined === 1 ? 'person has' : 'people have'} joined this bill. While you edit, they can't change their items, and claims on items you remove are dropped. Edit anyway?`)) return;
     setBusy(true); setErr(null);
     try { onChange(await api.reopen(bill.id)); } catch (e) { setErr(e instanceof ApiErr ? e.message : 'Something went wrong.'); setBusy(false); }
   }
@@ -58,6 +66,14 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
           </span>
         </header>
 
+        {room && needsSetup && <RoomSetup bill={bill} onChange={(b) => { setEditCount(false); onChange(b); }} />}
+        {room && bill.isCreator && !needsSetup && <ShareCard bill={bill} onEditCount={() => setEditCount(true)} />}
+        {room && !member && !bill.isCreator && <JoinCard bill={bill} onChange={onChange} />}
+        {room && (room.headCount !== null || room.people.length > 0) && <RoomCheck draft={d} room={room} />}
+        {room && member && !needsSetup && <ClaimList bill={bill} onChange={onChange} />}
+        {member ? (
+          <details className="full-bill">
+            <summary>See the full bill</summary>
         <section className="receipt-card" aria-label="Bill">
           <ul className="sum-lines">
             {active.map((i) => (
@@ -88,14 +104,43 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
             <p className="small warn-text">Our calculation is {formatINR(r.computedTotal)}; the bill asks for {formatINR(d.totalPrinted)}. The split uses our calculation.</p>
           )}
         </section>
+          </details>
+        ) : (
+        <section className="receipt-card" aria-label="Bill">
+          <ul className="sum-lines">
+            {active.map((i) => (
+              <li key={i.id}>
+                <span className="sum-name">
+                  <span className="mono">{i.printedName || 'Item'}</span>
+                  {i.readableName && <span className="small muted">{i.readableName}</span>}
+                  {r.showKind && r.analysis?.kinds[i.id] === 'alcohol' && <span className="small muted">Alcohol</span>}
+                </span>
+                <span className="sum-qty muted">{i.qty !== 1 ? `${i.qty} × ${formatINR(i.unitPrice)}` : ''}</span>
+                <span className="sum-amt">{formatINR(i.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="sum-sub"><span>Items</span><span>{formatINR(r.itemsSum)}</span></div>
+          <ul className="sum-lines charges">
+            {d.charges.map((c) => (
+              <li key={c.id}>
+                <span className="sum-name">{c.label}<ChargeNote a={r.analysis?.charges[c.id]} /></span>
+                <span />
+                <span className="sum-amt">{r.mode === 'inclusive' ? <s className="muted">{formatINR(c.amount)}</s> : formatINR(c.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          {r.mode === 'inclusive' && <p className="small muted">The prices already include these charges, so they aren't added again.</p>}
+          <div className="sum-total"><span>Final amount to split</span><span>{formatINR(finalAmount(r, d.totalPrinted).amount)}</span></div>
+          {d.totalPrinted !== null && r.state !== 'ok' && (
+            <p className="small warn-text">Our calculation is {formatINR(r.computedTotal)}; the bill asks for {formatINR(d.totalPrinted)}. The split uses our calculation.</p>
+          )}
+        </section>
+        )}
 
         {photoUrls.length > 0 && <button className="btn block" onClick={() => setViewer(true)}>View bill photo{photoUrls.length > 1 ? 's' : ''}</button>}
         {photoExpired && <p className="small muted center">The bill photo was deleted after 30 days.</p>}
 
-        <div className="next card">
-          <strong>Splitting with friends is coming next.</strong>
-          <p className="small muted">Soon, everyone at the table will open this link, tap what they had, and see their share.</p>
-        </div>
 
         {bill.isCreator && (
           <div className="owner-actions">

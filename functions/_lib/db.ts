@@ -1,5 +1,6 @@
-import type { BillDraft, Charge, Item } from '../../core';
-import { reconcile } from '../../core';
+import type { BillDraft, Charge, Item, ItemClaim, RoomPerson } from '../../core';
+import { reconcile, roomStatus } from '../../core';
+import { sha256 } from './auth';
 import { ApiError } from './http';
 import type { Env } from './env';
 
@@ -19,6 +20,19 @@ export interface BillRow {
   updated_at: number;
   confirmed_at: number | null;
   expires_at: number;
+  head_count: number | null;
+}
+
+export interface ParticipantRow {
+  id: string;
+  bill_id: string;
+  name: string;
+  name_key: string;
+  token_hash: string;
+  is_owner: number;
+  submitted_at: number | null;
+  created_at: number;
+  updated_at: number;
 }
 
 export interface PhotoRow {
@@ -139,11 +153,44 @@ export async function logEvent(env: Env, billId: string | null, name: string, da
   }
 }
 
+export async function getRoom(env: Env, billId: string): Promise<{ people: ParticipantRow[]; claims: ItemClaim[] }> {
+  const [p, c] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM participants WHERE bill_id = ? ORDER BY created_at').bind(billId),
+    env.DB.prepare('SELECT participant_id, item_id, units FROM claims WHERE bill_id = ?').bind(billId),
+  ]);
+  return {
+    people: p.results as unknown as ParticipantRow[],
+    claims: (c.results as { participant_id: string; item_id: string; units: number | null }[])
+      .map((r) => ({ participantId: r.participant_id, itemId: r.item_id, units: r.units })),
+  };
+}
+
+/** The participant this request comes from, by their device token, if any. */
+export async function participantFor(request: Request, people: ParticipantRow[]): Promise<ParticipantRow | null> {
+  const token = request.headers.get('x-participant-token');
+  if (!token || token.length > 100) return null;
+  const h = await sha256(token);
+  return people.find((p) => p.token_hash === h) ?? null;
+}
+
 /** The public view of a bill. */
-export async function billView(env: Env, bill: BillRow, creator: boolean) {
+export async function billView(env: Env, bill: BillRow, creator: boolean, request?: Request) {
   const photos = await getPhotos(env, bill.id);
   const showContent = creator || bill.status === 'confirmed';
   const draft = showContent ? await getDraft(env, bill) : null;
+  let room = null;
+  if (showContent) {
+    const { people, claims } = await getRoom(env, bill.id);
+    const me = request ? await participantFor(request, people) : null;
+    const persons: RoomPerson[] = people.map((p) => ({ id: p.id, name: p.name, isOwner: !!p.is_owner, submittedAt: p.submitted_at }));
+    room = {
+      headCount: bill.head_count,
+      people: persons,
+      claims,
+      me: me?.id ?? null,
+      status: draft ? roomStatus(draft, persons, claims, bill.head_count) : null,
+    };
+  }
   return {
     id: bill.id,
     status: bill.status,
@@ -156,5 +203,6 @@ export async function billView(env: Env, bill: BillRow, creator: boolean) {
     photos: photos.map((p) => ({ position: p.position, expired: p.deleted_at !== null })),
     draft,
     reconciliation: draft ? reconcile(draft) : null,
+    room,
   };
 }

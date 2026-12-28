@@ -14,7 +14,7 @@ function billId(params: Ctx['params']): string {
 export const onRequestGet = handle(async ({ request, env, params }: Ctx) => {
   const bill = await getBillRow(env, billId(params));
   const creator = await isCreator(request, bill.creator_token_hash);
-  return json(await billView(env, bill, creator));
+  return json(await billView(env, bill, creator, request));
 });
 
 export const onRequestPut = handle(async ({ request, env, params }: Ctx) => {
@@ -37,6 +37,8 @@ export const onRequestDelete = handle(async ({ request, env, params }: Ctx) => {
   const photos = await getPhotos(env, bill.id);
   await Promise.all(photos.map((p) => env.PHOTOS.delete(p.r2_key)));
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM claims WHERE bill_id = ?').bind(bill.id),
+    env.DB.prepare('DELETE FROM participants WHERE bill_id = ?').bind(bill.id),
     env.DB.prepare('DELETE FROM items WHERE bill_id = ?').bind(bill.id),
     env.DB.prepare('DELETE FROM charges WHERE bill_id = ?').bind(bill.id),
     env.DB.prepare('DELETE FROM photos WHERE bill_id = ?').bind(bill.id),

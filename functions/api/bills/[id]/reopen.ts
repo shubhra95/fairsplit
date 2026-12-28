@@ -11,5 +11,5 @@ export const onRequestPost = handle(async ({ request, env, params }: Ctx) => {
   await requireCreator(request, bill.creator_token_hash);
   if (bill.status !== 'confirmed') throw new ApiError('invalid_state', 'Only a confirmed bill can be reopened.');
   await env.DB.prepare(`UPDATE bills SET status='review', confirmed_at=NULL, updated_at=?, rev=rev+1 WHERE id=?`).bind(Date.now(), id).run();
-  return json(await billView(env, await getBillRow(env, id), true));
+  return json(await billView(env, await getBillRow(env, id), true, request));
 });

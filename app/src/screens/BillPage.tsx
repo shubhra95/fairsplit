@@ -34,6 +34,13 @@ export default function BillPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // In the bill room, keep everyone's view fresh while the page is open and visible (PRD C13, R4).
+  useEffect(() => {
+    if (bill?.status !== 'confirmed') return;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 4000);
+    return () => clearInterval(t);
+  }, [bill?.status, load]);
+
   // While the AI is still reading (e.g. after a slow request), check back every 2 seconds.
   useEffect(() => {
     if (bill?.status !== 'reading') return;

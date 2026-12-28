@@ -23,5 +23,5 @@ export const onRequestPost = handle(async ({ request, env, params }: Ctx) => {
     editedLines: draft.items.filter((i) => i.edited).length + draft.charges.filter((c) => c.edited).length,
     seconds: Math.round((now - bill.created_at) / 1000),
   });
-  return json(await billView(env, await getBillRow(env, id), true));
+  return json(await billView(env, await getBillRow(env, id), true, request));
 });
