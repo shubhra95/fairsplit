@@ -1,9 +1,10 @@
-// The bill room (PRD block 2): the payer sets the head count and shares the link; friends join with
-// their real name, tick or count what they had, and submit. Everyone sees the room check live.
+// The bill room (PRD R1–R12): the payer sets the head count and shares the link; friends join with their
+// real name, tick what they had and submit. Everyone sees the live status and everyone's share; each person
+// checks their own share; the payer publishes the final split.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  byUnits, claimedAmount, formatINR, itemClaimStatus, MAX_NAME, MAX_PEOPLE,
-  type BillDraft, type Item, type ItemClaim, type RoomStatus,
+  formatINR, MAX_NAME, MAX_PEOPLE, roomShares, UNCLAIMED,
+  type BillDraft, type RoomShare, type RoomStatus,
 } from '@core';
 import { api, ApiErr, type BillView } from '../api';
 import './room.css';
@@ -128,88 +129,155 @@ export function JoinCard({ bill, onChange }: { bill: BillView; onChange: (b: Bil
   );
 }
 
-/* ---------- Everyone in the room: claim ---------- */
+/* ---------- Live status: the ticker everyone sees ---------- */
 
-const sameClaims = (a: ItemClaim[], b: ItemClaim[]) =>
-  a.length === b.length && a.every((x) => b.some((y) => y.itemId === x.itemId && y.units === x.units));
+export function LiveStatus({ room }: { room: Room }) {
+  const st: RoomStatus | null = room.status;
+  if (!st) return null;
+  const head = st.headCount;
+  const title = st.stage === 'published' ? '✓ Final split published'
+    : st.stage === 'ready' ? '✓ Everyone has checked their share'
+    : st.stage === 'checking' ? 'Everything is claimed. Check your share.'
+    : 'Collecting everyone\'s items';
+  return (
+    <section className={`card live ${st.stage}`} aria-labelledby="live-h" aria-live="polite">
+      <h2 id="live-h">{title}</h2>
+      <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={st.claimedPct} aria-label="Share of the bill claimed">
+        <span style={{ width: `${st.claimedPct}%` }} />
+      </div>
+      <ul className="checks">
+        <li className={st.itemsOk ? 'ok' : ''}>
+          <span className="mark" aria-hidden="true">{st.itemsOk ? '✓' : '…'}</span>
+          <span><strong>{st.claimedPct}%</strong> of the bill claimed
+            {!st.itemsOk && <span className="muted"> · {st.unclaimed.length} item{st.unclaimed.length === 1 ? '' : 's'} not claimed yet</span>}
+          </span>
+        </li>
+        <li className={st.peopleOk ? 'ok' : ''}>
+          <span className="mark" aria-hidden="true">{st.peopleOk ? '✓' : '…'}</span>
+          <span><strong>{st.submitted} of {head ?? '?'}</strong> people have submitted
+            {head !== null && st.joined < head && <span className="muted"> · {head - st.joined} not joined yet</span>}
+          </span>
+        </li>
+        {st.itemsOk && st.peopleOk && (
+          <li className={st.checked >= st.joined ? 'ok' : ''}>
+            <span className="mark" aria-hidden="true">{st.checked >= st.joined ? '✓' : '…'}</span>
+            <span><strong>{st.checked} of {st.joined}</strong> have checked their share</span>
+          </li>
+        )}
+      </ul>
+      {room.people.length > 0 && (
+        <ul className="people">
+          {room.people.map((p) => {
+            const checked = !st.notChecked.includes(p.name);
+            return (
+              <li key={p.id} className={checked ? 'checked' : p.submittedAt ? 'in' : ''}>
+                {checked ? '✓✓ ' : p.submittedAt ? '✓ ' : ''}{p.name}{p.isOwner ? ' (paid)' : ''}{p.id === room.me ? ' · you' : ''}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="small muted legend">✓ submitted · ✓✓ checked their share</p>
+      {st.extraPeople > 0 && <p className="small warn-text">{st.joined} people joined, but the bill is for {head}. Check that everyone in the list was at the table.</p>}
+      {st.peopleOk && !st.itemsOk && <p className="small muted">Everyone expected has submitted, but some items aren't claimed. Someone may have missed an item, or someone hasn't joined.</p>}
+    </section>
+  );
+}
+
+/* ---------- Tick what you had ---------- */
 
 export function ClaimList({ bill, onChange }: { bill: BillView; onChange: (b: BillView) => void }) {
   const room = bill.room!;
   const me = room.me!;
   const draft = bill.draft!;
-  const serverMine = useMemo(() => room.claims.filter((c) => c.participantId === me), [room.claims, me]);
-  const [mine, setMine] = useState<ItemClaim[]>(serverMine);
-  const [saving, setSaving] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const serverMine = useMemo(() => room.claims.filter((c) => c.participantId === me).map((c) => c.itemId), [room.claims, me]);
+  const [mine, setMine] = useState<string[]>(serverMine);
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const meP = room.people.find((p) => p.id === me);
   const submitted = !!meP?.submittedAt;
 
-  // Take the server's copy of my claims unless I have unsaved taps.
+  // Take the server's copy of my ticks unless I have unsaved taps.
   useEffect(() => { if (!dirty.current) setMine(serverMine); }, [serverMine]);
 
+  const order = room.people.map((p) => p.id);
+  const nameOf = (id: string) => (id === me ? 'You' : room.people.find((p) => p.id === id)?.name ?? 'Someone');
   const others = room.claims.filter((c) => c.participantId !== me);
-  const all = [...others, ...mine];
-  const nameOf = (id: string) => room.people.find((p) => p.id === id)?.name ?? 'Someone';
   const active = draft.items.filter((i) => !i.isVoid && (i.amount ?? 0) !== 0);
-  const myTotal = claimedAmount(draft, all, me);
+  const claimedBy = (itemId: string) => {
+    const ids = [...new Set([...others.filter((c) => c.itemId === itemId).map((c) => c.participantId), ...(mine.includes(itemId) ? [me] : [])])];
+    return ids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  };
+  const myItems = active.reduce((s, i) => (mine.includes(i.id) ? s + Math.round((i.amount ?? 0) / claimedBy(i.id).length) : s), 0);
 
-  async function save(next: ItemClaim[], submit = false) {
-    setSaving('saving'); setErr(null);
+  async function save(next: string[], submit = false) {
+    setSaving(true); setErr(null);
     try {
-      const b = await api.saveClaims(bill.id, next.map((c) => ({ itemId: c.itemId, units: c.units })), submit);
+      const b = await api.saveClaims(bill.id, next, submit);
       dirty.current = false;
       onChange(b);
-      setSaving('saved');
     } catch (e) {
       dirty.current = false;
       setErr(e instanceof ApiErr ? e.message : "Couldn't save. Check your connection and tap again.");
-      setSaving('idle');
       try { onChange(await api.getBill(bill.id)); } catch { /* keep what we have */ }
     }
+    setSaving(false);
   }
-
-  function change(next: ItemClaim[]) {
+  function toggle(itemId: string) {
+    const next = mine.includes(itemId) ? mine.filter((x) => x !== itemId) : [...mine, itemId];
     dirty.current = true;
     setMine(next);
-    setSaving('saving');
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => save(next), 700);
+    timer.current = window.setTimeout(() => save(next), 600);
   }
-  function submit() {
-    window.clearTimeout(timer.current);
-    save(mine, true);
-  }
-
-  const setItem = (itemId: string, units: number | null | undefined) => {
-    const rest = mine.filter((c) => c.itemId !== itemId);
-    change(units === undefined ? rest : [...rest, { participantId: me, itemId, units }]);
-  };
+  function submit() { window.clearTimeout(timer.current); save(mine, true); }
 
   return (
     <section className="claim-list" aria-labelledby="claim-h">
       <h2 id="claim-h">What did you have{meP ? `, ${meP.name}` : ''}?</h2>
-      <p className="small muted">Tick what you had. If you shared something, tick it too: it's split equally with the others who ticked it.</p>
+      <p className="small muted">Tick everything you ate or drank, including things you shared. Each item's full amount is split equally between everyone who ticks it.</p>
       <ul className="claims">
-        {active.map((it) => (
-          <ClaimRow key={it.id} item={it} me={me} mine={mine.find((c) => c.itemId === it.id)}
-            all={all} nameOf={nameOf} onSet={(u) => setItem(it.id, u)} />
-        ))}
+        {active.map((it) => {
+          const ids = claimedBy(it.id);
+          const on = mine.includes(it.id);
+          return (
+            <li key={it.id} className={`claim ${on ? 'mine' : ''}`}>
+              <button className="claim-row" aria-pressed={on} onClick={() => toggle(it.id)}>
+                <span className={`box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '✓' : ''}</span>
+                <span className="claim-name">
+                  <span className="mono">{it.printedName || 'Item'}</span>
+                  {it.readableName && <span className="small muted">{it.readableName}</span>}
+                  {it.qty !== 1 && <span className="small muted">{it.qty} × {formatINR(it.unitPrice)}</span>}
+                </span>
+                <span className="claim-amt">
+                  <strong>{formatINR(it.amount)}</strong>
+                  {ids.length > 1 && <span className="small muted">÷ {ids.length} = {formatINR(Math.round((it.amount ?? 0) / ids.length))}</span>}
+                </span>
+              </button>
+              <div className="claim-who small">
+                {ids.length ? (
+                  <span><strong>Claimed by {ids.length}:</strong> <span className="muted">{ids.map(nameOf).join(', ')}</span></span>
+                ) : <span className="pill warn">Nobody yet</span>}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <div className="claim-bar">
         <div className="claim-sum">
           <span className="small muted">Your items</span>
-          <strong>{formatINR(myTotal)}</strong>
+          <strong>{formatINR(myItems)}</strong>
           <span className="small muted">before taxes and charges</span>
         </div>
         <div className="claim-act">
           {err && <p className="error-box small" role="alert">{err}</p>}
-          <button className={`btn block ${submitted && saving !== 'saving' ? '' : 'primary'}`} onClick={submit} disabled={saving === 'saving' && !dirty.current}>
-            {submitted ? (saving === 'saving' ? 'Saving…' : 'Submitted ✓ · update') : 'Submit my items'}
+          <button className={`btn block ${submitted ? '' : 'primary'}`} onClick={submit} disabled={saving && !dirty.current}>
+            {saving ? 'Saving…' : submitted ? 'Submitted ✓ · save changes' : 'Submit my items'}
           </button>
           <span className="small muted save-state" aria-live="polite">
-            {saving === 'saving' ? 'Saving…' : submitted ? 'You can still change your items until the bill is closed.' : mine.length ? 'Saved. Tap Submit when you are done.' : ''}
+            {submitted ? 'You can change your ticks until the final split is published.' : mine.length ? 'Saved as you tap. Submit when you are done.' : ''}
           </span>
         </div>
       </div>
@@ -217,124 +285,175 @@ export function ClaimList({ bill, onChange }: { bill: BillView; onChange: (b: Bi
   );
 }
 
-function ClaimRow({ item, me, mine, all, nameOf, onSet }: {
-  item: Item; me: string; mine: ItemClaim | undefined; all: ItemClaim[];
-  nameOf: (id: string) => string; onSet: (units: number | null | undefined) => void;
-}) {
-  const s = itemClaimStatus(item, all);
-  const otherIds = Object.keys(s.byPerson).filter((p) => p !== me);
-  const units = byUnits(item);
-  const othersUnits = all.filter((c) => c.itemId === item.id && c.participantId !== me && c.units !== null)
-    .reduce((t, c) => t + (c.units as number), 0);
-  const maxMine = Math.max(0, item.qty - othersUnits);
-  const myUnits = mine?.units ?? 0;
-  const shared = mine !== undefined && mine.units === null;
+/* ---------- Everyone's share, live; check your own ---------- */
 
-  let who = '';
-  if (otherIds.length) {
-    who = otherIds.map((p) => {
-      const c = all.find((x) => x.itemId === item.id && x.participantId === p);
-      return units && c?.units ? `${nameOf(p)} ${c.units}` : nameOf(p);
-    }).join(', ');
-  }
-
-  const pill = s.state === 'claimed' ? null
-    : s.state === 'over' ? <span className="pill bad">Claimed more than {item.qty}</span>
-    : s.state === 'partly' ? <span className="pill warn">{fmtUnits(s.claimed)} of {item.qty} claimed</span>
-    : <span className="pill warn">Nobody yet</span>;
-
+function ShareBreakdown({ share }: { share: RoomShare }) {
   return (
-    <li className={`claim ${mine ? 'mine' : ''}`}>
-      <div className="claim-top">
-        <div className="claim-name">
-          <span className="mono">{item.printedName || 'Item'}</span>
-          {item.readableName && <span className="small muted">{item.readableName}</span>}
-        </div>
-        <div className="claim-amt">
-          <strong>{formatINR(item.amount)}</strong>
-          {item.qty !== 1 && <span className="small muted">{fmtUnits(item.qty)} × {formatINR(item.unitPrice)}</span>}
-        </div>
-      </div>
-      <div className="claim-ctl">
-        {!units ? (
-          <button className={`tick ${mine ? 'on' : ''}`} aria-pressed={!!mine} onClick={() => onSet(mine ? undefined : null)}>
-            <span className="box" aria-hidden="true">{mine ? '✓' : ''}</span>
-            {mine ? (otherIds.length ? 'I shared this' : 'I had this') : 'I had this'}
-          </button>
-        ) : shared ? (
-          <button className="tick on" aria-pressed onClick={() => onSet(undefined)}>
-            <span className="box" aria-hidden="true">✓</span> We shared these
-          </button>
-        ) : (
-          <div className="stepper" role="group" aria-label={`How many ${item.printedName} did you have?`}>
-            <button className="step" aria-label="One fewer" disabled={myUnits <= 0} onClick={() => onSet(myUnits - 1 > 0 ? myUnits - 1 : undefined)}>−</button>
-            <span className="step-n" aria-live="polite">{myUnits}</span>
-            <button className="step" aria-label="One more" disabled={myUnits >= maxMine} onClick={() => onSet(myUnits + 1)}>+</button>
-            <span className="small muted">of {item.qty}{maxMine < item.qty ? ` · ${maxMine - myUnits} left` : ''}</span>
-          </div>
-        )}
-        {units && !shared && myUnits === 0 && maxMine > 0 && (
-          <button className="link small" onClick={() => onSet(null)}>We shared these</button>
-        )}
-      </div>
-      {(who || pill) && (
-        <div className="claim-who small">
-          {who && <span className="muted">{mine ? (units ? 'Also: ' : 'Shared with ') : 'Has it: '}{who}</span>}
-          {pill}
-        </div>
-      )}
-    </li>
+    <div className="breakdown small">
+      <ul>
+        {share.lines.map((l) => (
+          <li key={l.itemId}>
+            <span>{l.name}</span>
+            <span className="muted">{l.sharedBy > 1 ? `${formatINR(l.amount)} ÷ ${l.sharedBy}` : 'just you'}</span>
+            <span>{formatINR(l.mine)}</span>
+          </li>
+        ))}
+        {share.lines.length === 0 && <li><span className="muted">No items ticked</span><span /><span>{formatINR(0)}</span></li>}
+        <li className="sub"><span>Taxes and charges, their share</span><span /><span>{formatINR(share.taxes)}</span></li>
+      </ul>
+    </div>
   );
 }
 
-const fmtUnits = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+export function Shares({ bill, onChange }: { bill: BillView; onChange: (b: BillView) => void }) {
+  const room = bill.room!;
+  const draft = bill.draft!;
+  const st = room.status!;
+  const shares = useMemo(() => roomShares(draft, room.people, room.claims), [draft, room.people, room.claims]);
+  const [open, setOpen] = useState<string | null>(room.me);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const me = room.people.find((p) => p.id === room.me);
+  const myShare = me ? shares.people[me.id] : null;
+  const published = st.stage === 'published';
+  const myChecked = !!me && me.approvedTotal === myShare?.total;
+  const myStale = !!me && me.approvedTotal !== null && me.approvedTotal !== undefined && !myChecked;
 
-/* ---------- Everyone: the room check (maker-checker) ---------- */
+  async function approve() {
+    if (!myShare) return;
+    setBusy(true); setErr(null);
+    try { onChange(await api.approve(bill.id, myShare.total)); }
+    catch (e) { setErr(e instanceof ApiErr ? e.message : 'Something went wrong.'); try { onChange(await api.getBill(bill.id)); } catch { /* keep */ } }
+    setBusy(false);
+  }
+  async function unapprove() {
+    setBusy(true); setErr(null);
+    try { onChange(await api.unapprove(bill.id)); } catch (e) { setErr(e instanceof ApiErr ? e.message : 'Something went wrong.'); }
+    setBusy(false);
+  }
 
-export function RoomCheck({ draft, room }: { draft: BillDraft; room: Room }) {
-  const st: RoomStatus | null = room.status;
-  if (!st) return null;
-  const items = draft.items.filter((i) => !i.isVoid);
-  const nameOfItem = (id: string) => items.find((i) => i.id === id)?.printedName || 'Item';
-  const head = st.headCount;
+  const rows = room.people.map((p) => ({ p, s: shares.people[p.id] }));
   return (
-    <section className={`card room-check ${st.complete ? 'done' : ''}`} aria-labelledby="check-h" aria-live="polite">
-      <h2 id="check-h">{st.complete ? '✓ Everyone has submitted' : 'Waiting for everyone'}</h2>
-      <ul className="checks">
-        <li className={st.peopleOk ? 'ok' : ''}>
-          <span className="mark" aria-hidden="true">{st.peopleOk ? '✓' : '…'}</span>
-          <span>
-            <strong>{st.submitted} of {head ?? '?'}</strong> people have submitted
-            {head !== null && st.joined < head && <span className="muted"> · {head - st.joined} not joined yet</span>}
-          </span>
-        </li>
-        <li className={st.itemsOk ? 'ok' : ''}>
-          <span className="mark" aria-hidden="true">{st.itemsOk ? '✓' : '…'}</span>
-          <span>
-            {st.itemsOk ? <><strong>Every item</strong> is claimed</> : (
-              <>
-                <strong>{st.unclaimed.length + st.over.length} item{st.unclaimed.length + st.over.length === 1 ? '' : 's'}</strong> still to sort out
-                <span className="muted">: {[...st.over, ...st.unclaimed].map(nameOfItem).slice(0, 4).join(', ')}{st.unclaimed.length + st.over.length > 4 ? '…' : ''}</span>
-              </>
-            )}
-          </span>
-        </li>
-      </ul>
-      {room.people.length > 0 && (
-        <ul className="people">
-          {room.people.map((p) => (
-            <li key={p.id} className={p.submittedAt ? 'in' : ''}>
-              {p.submittedAt ? '✓ ' : ''}{p.name}{p.isOwner ? ' (paid)' : ''}{p.id === room.me ? ' · you' : ''}
+    <section className="card shares" aria-labelledby="shares-h">
+      <h2 id="shares-h">{published ? 'Final split' : "Everyone's share so far"}</h2>
+      {!published && !st.itemsOk && <p className="small muted">Shares change as people tick items. Items nobody has claimed are shown separately with their taxes.</p>}
+      <ul className="share-rows">
+        {rows.map(({ p, s }) => {
+          const checked = !st.notChecked.includes(p.name);
+          return (
+            <li key={p.id} className={p.id === room.me ? 'me' : ''}>
+              <button className="share-row" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
+                <span className="who">{p.name}{p.id === room.me ? ' (you)' : ''}{p.isOwner ? ' · paid' : ''}</span>
+                <span className="tag small">{checked ? '✓ checked' : p.submittedAt ? 'submitted' : 'ticking…'}</span>
+                <strong>{formatINR(s.total)}</strong>
+              </button>
+              {open === p.id && <ShareBreakdown share={s} />}
             </li>
-          ))}
-        </ul>
+          );
+        })}
+        {shares.unclaimed && shares.unclaimed.total !== 0 && (
+          <li className="unclaimed">
+            <button className="share-row" aria-expanded={open === UNCLAIMED} onClick={() => setOpen(open === UNCLAIMED ? null : UNCLAIMED)}>
+              <span className="who">Not claimed yet</span>
+              <span className="tag small warn">needs someone</span>
+              <strong>{formatINR(shares.unclaimed.total)}</strong>
+            </button>
+            {open === UNCLAIMED && <ShareBreakdown share={shares.unclaimed} />}
+          </li>
+        )}
+      </ul>
+      <div className="share-total"><span>Total</span><strong>{formatINR(shares.total)}</strong></div>
+
+      {me && myShare && !published && (
+        <div className={`my-check ${myChecked ? 'ok' : ''}`}>
+          {!st.itemsOk ? (
+            <p className="small muted">Once every item is claimed, check that your share is right.</p>
+          ) : myChecked ? (
+            <>
+              <p><strong>✓ You checked your share: {formatINR(myShare.total)}.</strong></p>
+              <p className="small muted">If anyone's ticks change your share, this check clears and you'll be asked again.</p>
+              <button className="btn small" onClick={unapprove} disabled={busy}>Undo</button>
+            </>
+          ) : (
+            <>
+              {myStale && <p className="small warn-text">Your share changed since you checked it. Please check it again.</p>}
+              <p className="small">Open your share above and check each item and how many people it's split between. If someone who ate an item hasn't ticked it, ask them to.</p>
+              <button className="btn primary block" onClick={approve} disabled={busy}>My share of {formatINR(myShare.total)} looks right</button>
+            </>
+          )}
+          {err && <p className="error-box small" role="alert">{err}</p>}
+        </div>
       )}
-      {st.extraPeople > 0 && (
-        <p className="small warn-text">{st.joined} people joined, but the bill is for {head}. Check that everyone in the list was at the table.</p>
+    </section>
+  );
+}
+
+/* ---------- The payer publishes the final split ---------- */
+
+export function PublishPanel({ bill, onChange }: { bill: BillView; onChange: (b: BillView) => void }) {
+  const room = bill.room!;
+  const st = room.status!;
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [arm, setArm] = useState(false);
+  const draft = bill.draft!;
+  const shares = useMemo(() => roomShares(draft, room.people, room.claims), [draft, room.people, room.claims]);
+
+  const missing: string[] = [];
+  if (!st.peopleOk) missing.push(`${st.submitted} of ${st.headCount ?? '?'} people have submitted`);
+  if (st.checked < st.joined) missing.push(`not checked yet: ${st.notChecked.join(', ')}`);
+
+  async function publish(force: boolean) {
+    setBusy(true); setErr(null);
+    try { onChange(await api.publish(bill.id, force)); setArm(false); }
+    catch (e) { setErr(e instanceof ApiErr ? e.message : 'Something went wrong.'); }
+    setBusy(false);
+  }
+  async function reopen() {
+    setBusy(true); setErr(null);
+    try { onChange(await api.unpublish(bill.id)); } catch (e) { setErr(e instanceof ApiErr ? e.message : 'Something went wrong.'); }
+    setBusy(false);
+  }
+  const [copied, setCopied] = useState(false);
+  async function copySummary() {
+    const lines = room.people.map((p) => `${p.name}: ${formatINR(shares.people[p.id].total)}`);
+    const text = `${draft.restaurant || 'Bill'}, final split\n${lines.join('\n')}\nTotal: ${formatINR(shares.total)}\nDetails: ${location.origin}/b/${bill.id}`;
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* ignore */ }
+  }
+
+  if (st.stage === 'published') {
+    return (
+      <section className="card publish done" aria-labelledby="pub-h">
+        <h2 id="pub-h">Published</h2>
+        <p className="small muted">Claims are locked. Everyone with the link sees the final split.</p>
+        <div className="share-actions">
+          <button className="btn primary" onClick={copySummary}>{copied ? 'Copied' : 'Copy summary for WhatsApp'}</button>
+          <button className="btn" onClick={reopen} disabled={busy}>Reopen claims</button>
+        </div>
+        <p className="small muted">Reopen claims if someone spots a mistake. People can change their ticks, then you publish again.</p>
+        {err && <p className="error-box small" role="alert">{err}</p>}
+      </section>
+    );
+  }
+
+  return (
+    <section className="card publish" aria-labelledby="pub-h">
+      <h2 id="pub-h">Publish the final split</h2>
+      {!st.itemsOk ? (
+        <p className="small muted">Every item must be claimed before you can publish. {st.unclaimed.length} still {st.unclaimed.length === 1 ? 'needs' : 'need'} someone: ask the group, or tick them yourself if you had them.</p>
+      ) : missing.length === 0 ? (
+        <p className="small">Everyone has submitted and checked their share.</p>
+      ) : (
+        <p className="small warn-text">Not everything is done: {missing.join('; ')}.</p>
       )}
-      {st.peopleOk && !st.itemsOk && (
-        <p className="small muted">Everyone expected has submitted, but some items aren't claimed. Someone may have missed an item, or someone hasn't joined.</p>
-      )}
+      {st.itemsOk && (missing.length === 0 ? (
+        <button className="btn primary block" onClick={() => publish(false)} disabled={busy}>Publish final split</button>
+      ) : arm ? (
+        <button className="btn danger armed block" onClick={() => publish(true)} disabled={busy}>Tap again to publish anyway</button>
+      ) : (
+        <button className="btn block" onClick={() => setArm(true)} disabled={busy}>Publish anyway</button>
+      ))}
+      {err && <p className="error-box small" role="alert">{err}</p>}
     </section>
   );
 }

@@ -5,7 +5,7 @@ import Brand from '../components/Brand';
 import PhotoViewer from '../components/PhotoViewer';
 import ChargeNote from '../components/ChargeNote';
 import { api, ApiErr, localPhotos, type BillView } from '../api';
-import { ClaimList, JoinCard, RoomCheck, RoomSetup, ShareCard } from '../room/Room';
+import { ClaimList, JoinCard, LiveStatus, PublishPanel, RoomSetup, ShareCard, Shares } from '../room/Room';
 
 export default function Summary({ bill, onChange, onDeleted }: { bill: BillView; onChange: (b: BillView) => void; onDeleted: () => void }) {
   const [viewer, setViewer] = useState(false);
@@ -17,7 +17,8 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
   const room = bill.room;
   const member = !!room?.me;
   const ownerIn = !!room?.people.some((p) => p.isOwner);
-  const needsSetup = bill.isCreator && room && (!ownerIn || room.headCount === null || editCount);
+  const published = !!room?.publishedAt;
+  const needsSetup = bill.isCreator && room && !published && (!ownerIn || room.headCount === null || editCount);
   const d = bill.draft!;
   const r = bill.reconciliation!;
   const verified = r.state === 'ok';
@@ -30,6 +31,7 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
   const photoExpired = bill.photos.length > 0 && photoUrls.length === 0;
 
   async function reopen() {
+    if (published) { setErr('The final split is published. Reopen claims first, then edit the bill.'); return; }
     const joined = room?.people.length ?? 0;
     if (joined > 0 && !window.confirm(`${joined} ${joined === 1 ? 'person has' : 'people have'} joined this bill. While you edit, they can't change their items, and claims on items you remove are dropped. Edit anyway?`)) return;
     setBusy(true); setErr(null);
@@ -67,10 +69,12 @@ export default function Summary({ bill, onChange, onDeleted }: { bill: BillView;
         </header>
 
         {room && needsSetup && <RoomSetup bill={bill} onChange={(b) => { setEditCount(false); onChange(b); }} />}
-        {room && bill.isCreator && !needsSetup && <ShareCard bill={bill} onEditCount={() => setEditCount(true)} />}
-        {room && !member && !bill.isCreator && <JoinCard bill={bill} onChange={onChange} />}
-        {room && (room.headCount !== null || room.people.length > 0) && <RoomCheck draft={d} room={room} />}
-        {room && member && !needsSetup && <ClaimList bill={bill} onChange={onChange} />}
+        {room && bill.isCreator && !needsSetup && !published && <ShareCard bill={bill} onEditCount={() => setEditCount(true)} />}
+        {room && !member && !bill.isCreator && !published && <JoinCard bill={bill} onChange={onChange} />}
+        {room && (room.headCount !== null || room.people.length > 0) && <LiveStatus room={room} />}
+        {room && member && !needsSetup && !published && <ClaimList bill={bill} onChange={onChange} />}
+        {room && room.people.length > 0 && <Shares bill={bill} onChange={onChange} />}
+        {room && bill.isCreator && ownerIn && room.headCount !== null && <PublishPanel bill={bill} onChange={onChange} />}
         {member ? (
           <details className="full-bill">
             <summary>See the full bill</summary>

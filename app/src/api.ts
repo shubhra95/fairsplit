@@ -15,6 +15,7 @@ export interface BillView {
   reconciliation: Reconciliation | null;
   room: {
     headCount: number | null;
+    publishedAt: number | null;
     people: RoomPerson[];
     claims: ItemClaim[];
     me: string | null;
@@ -112,8 +113,12 @@ export const api = {
     saveParticipantToken(id, r.participantToken);
     return r.bill;
   },
-  saveClaims: (id: string, claims: { itemId: string; units: number | null }[], submit = false) =>
-    call<BillView>('PUT', `/api/bills/${id}/claims`, { billId: id, body: { claims, submit } }),
+  saveClaims: (id: string, itemIds: string[], submit = false) =>
+    call<BillView>('PUT', `/api/bills/${id}/claims`, { billId: id, body: { claims: itemIds.map((itemId) => ({ itemId })), submit } }),
+  approve: (id: string, total: number) => call<BillView>('POST', `/api/bills/${id}/approve`, { billId: id, body: { total } }),
+  unapprove: (id: string) => call<BillView>('DELETE', `/api/bills/${id}/approve`, { billId: id }),
+  publish: (id: string, force = false) => call<BillView>('POST', `/api/bills/${id}/publish`, { billId: id, body: { force } }),
+  unpublish: (id: string) => call<BillView>('DELETE', `/api/bills/${id}/publish`, { billId: id }),
   photoUrl: (id: string, pos: number) => `/api/bills/${id}/photos/${pos}`,
 
   /** Upload one photo as raw bytes, reporting progress; retries twice on network errors (PRD R5). */

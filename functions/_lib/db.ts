@@ -1,5 +1,5 @@
 import type { BillDraft, Charge, Item, ItemClaim, RoomPerson } from '../../core';
-import { reconcile, roomStatus } from '../../core';
+import { reconcile, roomShares, roomStatus } from '../../core';
 import { sha256 } from './auth';
 import { ApiError } from './http';
 import type { Env } from './env';
@@ -21,6 +21,7 @@ export interface BillRow {
   confirmed_at: number | null;
   expires_at: number;
   head_count: number | null;
+  published_at: number | null;
 }
 
 export interface ParticipantRow {
@@ -31,6 +32,8 @@ export interface ParticipantRow {
   token_hash: string;
   is_owner: number;
   submitted_at: number | null;
+  approved_total: number | null;
+  approved_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -165,6 +168,15 @@ export async function getRoom(env: Env, billId: string): Promise<{ people: Parti
   };
 }
 
+export function toPersons(people: ParticipantRow[]): RoomPerson[] {
+  return people.map((p) => ({ id: p.id, name: p.name, isOwner: !!p.is_owner, submittedAt: p.submitted_at, approvedTotal: p.approved_total }));
+}
+
+/** This person's current share total, as the room computes it. */
+export function currentShare(draft: BillDraft, people: ParticipantRow[], claims: ItemClaim[], pid: string): number {
+  return roomShares(draft, toPersons(people), claims).people[pid]?.total ?? 0;
+}
+
 /** The participant this request comes from, by their device token, if any. */
 export async function participantFor(request: Request, people: ParticipantRow[]): Promise<ParticipantRow | null> {
   const token = request.headers.get('x-participant-token');
@@ -182,13 +194,14 @@ export async function billView(env: Env, bill: BillRow, creator: boolean, reques
   if (showContent) {
     const { people, claims } = await getRoom(env, bill.id);
     const me = request ? await participantFor(request, people) : null;
-    const persons: RoomPerson[] = people.map((p) => ({ id: p.id, name: p.name, isOwner: !!p.is_owner, submittedAt: p.submitted_at }));
+    const persons = toPersons(people);
     room = {
       headCount: bill.head_count,
+      publishedAt: bill.published_at,
       people: persons,
-      claims,
+      claims: claims.map((c) => ({ participantId: c.participantId, itemId: c.itemId })),
       me: me?.id ?? null,
-      status: draft ? roomStatus(draft, persons, claims, bill.head_count) : null,
+      status: draft ? roomStatus(draft, persons, claims, bill.head_count, bill.published_at) : null,
     };
   }
   return {

@@ -1,100 +1,116 @@
-// Bill room: claims, shared items, the head-count and items check.
+// Bill room: tick-only claims, live shares, the room check and "looks right" approvals.
 import { describe, expect, it } from 'vitest';
-import { checkClaims, claimedAmount, claimWeights, cleanName, itemClaimStatus, nameKey, roomStatus, splitBill,
-  type BillDraft, type Item, type ItemClaim, type RoomPerson } from '../index';
+import { checkClaims, claimedAmount, cleanName, itemClaimStatus, nameKey, roomShares, roomStatus, UNCLAIMED,
+  type BillDraft, type Charge, type Item, type ItemClaim, type RoomPerson } from '../index';
 
-const it_ = (id: string, name: string, qty: number, amount: number): Item => ({
+const it_ = (id: string, name: string, qty: number, amount: number, kind: Item['kind'] = 'food'): Item => ({
   id, printedName: name, readableName: null, qty, unitPrice: Math.round((amount / qty) * 100), amount: amount * 100,
-  kind: 'food', confidence: 'high', isVoid: false, source: 'ai', edited: false, kindBy: 'ai',
+  kind, confidence: 'high', isVoid: false, source: 'ai', edited: false, kindBy: 'ai',
 });
 const bill: BillDraft = {
   restaurant: 'Test', billDate: null, subtotalPrinted: null, totalPrinted: 2100 * 100,
-  items: [it_('pizza', 'PIZZA', 1, 600), it_('beer', 'KINGFISHER', 4, 1200), it_('naan', 'NAAN', 3, 300)],
+  items: [it_('pizza', 'PIZZA', 1, 600), it_('beer', 'KINGFISHER', 4, 1200, 'alcohol'), it_('naan', 'NAAN', 3, 300)],
   charges: [],
 };
-const c = (p: string, item: string, units: number | null = null): ItemClaim => ({ participantId: p, itemId: item, units });
-const person = (id: string, submitted = true): RoomPerson => ({ id, name: id.toUpperCase(), isOwner: id === 'a', submittedAt: submitted ? 1 : null });
+const t = (p: string, item: string): ItemClaim => ({ participantId: p, itemId: item });
+const person = (id: string, submitted = true, approvedTotal: number | null = null): RoomPerson =>
+  ({ id, name: id.toUpperCase(), isOwner: id === 'a', submittedAt: submitted ? 1 : null, approvedTotal });
+const people = [person('a'), person('b'), person('c')];
 
-describe('claims on one item', () => {
-  it('a single item ticked by two people is shared equally (C3)', () => {
-    const s = itemClaimStatus(bill.items[0], [c('a', 'pizza'), c('b', 'pizza')]);
-    expect(s.state).toBe('claimed');
-    expect(s.byPerson).toEqual({ a: 0.5, b: 0.5 });
+describe('tick-only claims', () => {
+  it('the whole amount of an item, whatever its quantity, is split equally among those who ticked it', () => {
+    const s = itemClaimStatus(bill.items[1], [t('a', 'beer'), t('b', 'beer'), t('c', 'beer')], ['a', 'b', 'c']);
+    expect(s.claimedBy).toEqual(['a', 'b', 'c']);
+    expect(s.each).toBe(40000);
   });
-  it('units on a quantity line: 1 + 2 of 4 is partly claimed (C2)', () => {
-    const s = itemClaimStatus(bill.items[1], [c('a', 'beer', 1), c('b', 'beer', 2)]);
-    expect(s.state).toBe('partly');
-    expect(s.claimed).toBe(3);
+  it('claimed amounts add up to the item, to the paisa', () => {
+    const odd: BillDraft = { ...bill, items: [it_('x', 'X', 1, 100)] };
+    const cl = [t('a', 'x'), t('b', 'x'), t('c', 'x')];
+    expect(['a', 'b', 'c'].map((p) => claimedAmount(odd, cl, p)).reduce((s, x) => s + x, 0)).toBe(10000);
   });
-  it('"we shared these" splits what is left equally among the sharers', () => {
-    const s = itemClaimStatus(bill.items[2], [c('a', 'naan', 1), c('b', 'naan'), c('c', 'naan')]);
-    expect(s.state).toBe('claimed');
-    expect(s.byPerson).toEqual({ a: 1, b: 1, c: 1 });
-  });
-  it('sharers with nothing left over is a conflict to fix', () => {
-    expect(itemClaimStatus(bill.items[1], [c('a', 'beer', 4), c('b', 'beer')]).state).toBe('over');
+  it('units from older claims are ignored: a tick is a tick', () => {
+    expect(itemClaimStatus(bill.items[1], [{ participantId: 'a', itemId: 'beer', units: 3 }, t('b', 'beer')]).each).toBe(60000);
   });
 });
 
-describe('room check: people and items', () => {
-  const all = [c('a', 'pizza'), c('b', 'pizza'), c('a', 'beer', 1), c('b', 'beer', 3), c('c', 'naan')];
-  it('complete only when the head count has submitted and every item is claimed', () => {
-    const r = roomStatus(bill, [person('a'), person('b'), person('c')], all, 3);
+describe('live shares', () => {
+  const taxed: BillDraft = {
+    ...bill, totalPrinted: 2205 * 100,
+    charges: [
+      { id: 'g1', label: 'CGST 2.5%', type: 'cgst', amount: 2250, confidence: 'high', source: 'ai', edited: false },
+      { id: 'g2', label: 'SGST 2.5%', type: 'sgst', amount: 2250, confidence: 'high', source: 'ai', edited: false },
+      { id: 'v', label: 'VAT 5%', type: 'vat', amount: 6000, confidence: 'high', source: 'ai', edited: false },
+    ] as Charge[],
+  };
+  it('shares add up to the bill, with lines showing how many shared each item', () => {
+    const cl = [t('a', 'pizza'), t('b', 'pizza'), t('b', 'beer'), t('a', 'naan'), t('b', 'naan'), t('c', 'naan')];
+    const s = roomShares(taxed, people, cl);
+    expect(s.total).toBe(220500);
+    expect(s.unclaimed).toBeNull();
+    const b = s.people.b;
+    expect(b.lines.map((l) => [l.itemId, l.sharedBy, l.mine])).toEqual([['pizza', 2, 30000], ['beer', 1, 120000], ['naan', 3, 10000]]);
+    // Only B drank, so all of the VAT is B's; GST follows the food split (A 400, B 400, C 100).
+    expect(b.charges.v).toBe(6000);
+    expect(s.people.c.charges.g1).toBe(250);
+  });
+  it('while claiming is open, unclaimed items keep their own taxes instead of loading them on others', () => {
+    const s = roomShares(taxed, people, [t('a', 'pizza'), t('b', 'naan')]);
+    expect(s.unclaimed?.lines.map((l) => l.itemId)).toEqual(['beer']);
+    expect(s.unclaimed?.charges.v).toBe(6000);
+    expect(s.people.a.charges.v).toBe(0);
+    expect(s.total).toBe(220500);
+  });
+});
+
+describe('room check', () => {
+  const all = [t('a', 'pizza'), t('b', 'pizza'), t('b', 'beer'), t('c', 'naan')];
+  it('n of m submitted, claimed %, and complete only with both', () => {
+    const r = roomStatus(bill, people, all, 3);
     expect(r.complete).toBe(true);
+    expect(r.claimedPct).toBe(100);
+    expect(r.stage).toBe('checking');
   });
-  it('one person short: items may be covered, but people are not', () => {
-    const r = roomStatus(bill, [person('a'), person('b'), person('c', false)], all, 3);
-    expect(r.peopleOk).toBe(false);
-    expect(r.waitingFor).toEqual(['C']);
-    expect(r.complete).toBe(false);
+  it('claimed % is by amount and never shows 100 until everything is claimed', () => {
+    const r = roomStatus(bill, people, [t('a', 'pizza'), t('b', 'beer')], 3);
+    expect(r.claimedPct).toBe(85);
+    expect(r.unclaimed).toEqual(['naan']);
+    expect(r.stage).toBe('collecting');
   });
-  it('a free-rider who never claims leaves items unclaimed, even with the head count met', () => {
+  it('a free-rider who never ticks leaves items unclaimed, even with the head count met', () => {
     const r = roomStatus(bill, [person('a'), person('b')], all.filter((x) => x.participantId !== 'c'), 2);
     expect(r.peopleOk).toBe(true);
-    expect(r.unclaimed).toEqual(['naan']);
-    expect(r.complete).toBe(false);
+    expect(r.itemsOk).toBe(false);
   });
-  it('more people than the head count is pointed out', () => {
-    expect(roomStatus(bill, [person('a'), person('b'), person('c')], all, 2).extraPeople).toBe(1);
+  it('"looks right" counts only while the share is unchanged', () => {
+    const shares = roomShares(bill, people, all);
+    const ok = people.map((p) => ({ ...p, approvedTotal: shares.people[p.id].total }));
+    expect(roomStatus(bill, ok, all, 3).stage).toBe('ready');
+    // C now also ticks the pizza: A's and B's shares change, so their checks expire; C's changes too.
+    const r = roomStatus(bill, ok, [...all, t('c', 'pizza')], 3);
+    expect(r.checked).toBe(0);
+    expect(r.stage).toBe('checking');
   });
-  it('no head count yet: never complete', () => {
-    expect(roomStatus(bill, [person('a')], all, null).complete).toBe(false);
+  it('a claim by someone who left the room is ignored', () => {
+    expect(roomStatus(bill, people, [...all, t('ghost', 'naan')], 3).items.naan.claimedBy).toEqual(['c']);
   });
-});
-
-describe('claims feed the split', () => {
-  const all = [c('a', 'pizza'), c('b', 'pizza'), c('a', 'beer', 1), c('b', 'beer', 3), c('c', 'naan')];
-  it('item amounts follow the claims and the split adds up', () => {
-    expect(claimedAmount(bill, all, 'a')).toBe(30000 + 30000);
-    expect(claimedAmount(bill, all, 'b')).toBe(30000 + 90000);
-    const s = splitBill(bill, claimWeights(bill, all), ['a', 'b', 'c']);
-    expect(s.unclaimed).toEqual([]);
-    expect(s.total).toBe(210000);
+  it('published is its own stage', () => {
+    expect(roomStatus(bill, people, all, 3, 123).stage).toBe('published');
   });
 });
 
-describe('server checks', () => {
-  it('units cannot go past the quantity (C2)', () => {
-    expect(checkClaims(bill, [c('b', 'beer', 3)], [c('a', 'beer', 2)])).toMatch(/Only 1 of the 4/);
-    expect(checkClaims(bill, [c('b', 'beer', 3)], [c('a', 'beer', 1)])).toBeNull();
+describe('server checks and names', () => {
+  it('unknown items and double ticks are refused', () => {
+    expect(checkClaims(bill, [t('a', 'nope')])).toMatch(/no longer on the bill/);
+    expect(checkClaims(bill, [t('a', 'pizza'), t('a', 'pizza')])).toMatch(/twice/);
+    expect(checkClaims(bill, [t('a', 'pizza')])).toBeNull();
   });
-  it('a single item takes a tick, not units', () => {
-    expect(checkClaims(bill, [], [c('a', 'pizza', 1)])).toBe('Invalid claim.');
-  });
-  it('unknown items are refused', () => {
-    expect(checkClaims(bill, [], [c('a', 'nope')])).toMatch(/no longer on the bill/);
-  });
-});
-
-describe('names (C10)', () => {
-  it('trims, caps at 20 characters and needs a letter', () => {
+  it('names: trimmed, 20 characters, need a letter; "Rahul K." equals "rahul k"', () => {
     expect(cleanName('  Riya  ')).toBe('Riya');
-    expect(cleanName('<b>Riya</b>')).toBe('bRiya/b');
     expect(cleanName('x'.repeat(21))).toBeNull();
     expect(cleanName('1234')).toBeNull();
-    expect(cleanName('')).toBeNull();
-  });
-  it('"Rahul K." and "rahul k" are the same name', () => {
     expect(nameKey('Rahul K.')).toBe(nameKey('rahul k'));
+  });
+  it('the unclaimed bucket has a reserved id', () => {
+    expect(UNCLAIMED.startsWith('__')).toBe(true);
   });
 });

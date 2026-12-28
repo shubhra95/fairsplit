@@ -11,6 +11,7 @@ export const onRequestPut = handle(async ({ request, env, params }: Ctx) => {
   const bill = await getBillRow(env, id);
   await requireCreator(request, bill.creator_token_hash);
   if (bill.status !== 'confirmed') throw new ApiError('invalid_state', 'Confirm the bill first.');
+  if (bill.published_at) throw new ApiError('invalid_state', 'The final split is published. Reopen claims to change the head count.');
   const body = await readJson<{ headCount?: unknown }>(request);
   const n = body.headCount;
   if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > MAX_PEOPLE) {
