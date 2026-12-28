@@ -175,11 +175,11 @@ export function TableStrip({ bill, onEditCount }: { bill: BillView; onEditCount?
         </div>
         <strong className="pct">{st.claimedPct}%</strong>
       </div>
-      <p className="strip-facts small">
-        <span>{Object.keys(st.items).length - st.unclaimed.length}/{Object.keys(st.items).length} items claimed</span>
-        <span>{st.submitted}/{st.headCount ?? '?'} people submitted</span>
-        {st.itemsOk && st.peopleOk && <span>{st.checked}/{st.joined} people checked</span>}
-      </p>
+      <dl className="strip-stats">
+        <div><dt>items claimed</dt><dd>{Object.keys(st.items).length - st.unclaimed.length}/{Object.keys(st.items).length}</dd></div>
+        <div><dt>people submitted</dt><dd>{st.submitted}/{st.headCount ?? '?'}</dd></div>
+        <div><dt>people checked</dt><dd>{st.checked}/{st.joined}</dd></div>
+      </dl>
       <p className="strip-next">{nextLine(room)}</p>
       {st.extraPeople > 0 && <p className="small warn-text">{st.joined} people joined, but the bill is for {st.headCount}. Make sure everyone listed was at the table.</p>}
       {bill.isCreator && !published && (() => {
@@ -443,7 +443,7 @@ export function ActionBar({ bill, ticks, onChange, onShowShares }: { bill: BillV
         <button className="sp-undo" disabled={busy} onClick={() => run(() => api.unapprove(bill.id))} aria-label="Undo your check">Undo</button>
       </span>
     );
-    note = <span className="small muted">Waiting for the payer to publish. Share looks wrong? Tap Undo.</span>;
+    note = <span className="small muted">Waiting for the payer to publish. Wrong share? Tap Undo.</span>;
   } else if (owner) {
     label = 'Waiting for the table';
     note = <span className="small muted">Every item must be claimed before you can publish.</span>;
