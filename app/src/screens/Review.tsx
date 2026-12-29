@@ -278,17 +278,19 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 <span className="muted small">Sum {formatINR(recon.itemsSum)}</span>
               </div>
               {recon.showKind && (
-                <p className="kind-hint small muted"><DrinkIcon /> marks drinks with alcohol, which are taxed separately. Tap a line to change it.</p>
+                <p className="kind-hint small muted"><DrinkIcon /> marks drinks with alcohol, which are taxed separately. Use Edit to change one.</p>
               )}
               <ul className="lines">
                 {draft.items.map((it) => {
                   const reasons = recon.flags[it.id] ?? [];
-                  const cls = ['line', reasons.length ? 'flagged' : '', suggested.has(it.id) ? 'suggested' : '', it.isVoid ? 'void' : ''].join(' ');
-                  const needs = reasons.length > 0 || suggested.has(it.id) || recon.analysis.unresolved.includes(it.id) || it.amount === null || (it.source === 'user' && !it.printedName);
+                  const cls = ['line', reasons.some((r) => r !== 'kind_unclear') ? 'flagged' : '', suggested.has(it.id) ? 'suggested' : '', it.isVoid ? 'void' : ''].join(' ');
+                  // "Food or alcohol?" alone doesn't open the line: it stays compact with a note, and the choice is in Edit.
+                  const moneyFlags = reasons.filter((r) => r !== 'kind_unclear');
+                  const needs = moneyFlags.length > 0 || suggested.has(it.id) || it.amount === null || (it.source === 'user' && !it.printedName);
                   if (!needs && !openRows.has(it.id)) {
                     const eff = recon.analysis.kinds[it.id] ?? 'food';
                     const drink = recon.showKind && !it.isVoid && eff === 'alcohol';
-                    const doubt = recon.showKind && recon.analysis.doubtful.includes(it.id);
+                    const doubt = recon.showKind && !it.isVoid && (recon.analysis.doubtful.includes(it.id) || recon.analysis.unresolved.includes(it.id));
                     const sub = [
                       it.qty !== 1 ? `${it.qty} × ${formatINR(it.unitPrice)}` : it.readableName ? it.printedName : '',
                       it.isVoid ? 'Void, not counted' : '',
