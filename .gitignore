@@ -4,3 +4,8 @@ app/dist/
 .dev.vars
 *.log
 .DS_Store
+
+# eval outputs
+evals/money/mutation-report.json
+.stryker-tmp/
+reports/

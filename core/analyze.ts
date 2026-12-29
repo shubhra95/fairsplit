@@ -73,6 +73,8 @@ interface Ctx {
 const groupSum = (ctx: Ctx, g: 'food' | 'alcohol') =>
   sum(ctx.items.filter((i) => ctx.member.get(i.id) === g).map((i) => i.amount as number));
 
+interface Tie { tie: string[] } // items the arithmetic says could be on either side
+
 interface Fit {
   group: Group;
   rate: number;
@@ -101,7 +103,7 @@ const matches = (amount: number, rate: number, base: number) =>
  * fall either way, then flips up to two tagged items. Returns the cheapest unique fit, or
  * 'tie' when two different fits are equally good, or null.
  */
-function fitLine(ctx: Ctx, amount: number, rates: number[], groups: Group[], allowFlips: boolean): Fit | 'tie' | null {
+function fitLine(ctx: Ctx, amount: number, rates: number[], groups: Group[], allowFlips: boolean): Fit | Tie | null {
   const flexible = ctx.items.filter((i) => !ctx.fixed.has(i.id));
   const unclear = flexible.filter((i) => ctx.member.get(i.id) === null);
   const tagged = flexible.filter((i) => ctx.member.get(i.id) !== null);
@@ -149,17 +151,25 @@ function fitLine(ctx: Ctx, amount: number, rates: number[], groups: Group[], all
         }
       }
     }
-    // Prefer the earlier group in the list when it fits at all (e.g. GST on food before GST on everything).
-    if (fits.length) break;
   }
   if (!fits.length) return null;
+  // Fewest re-tagged items wins; at equal cost, the earlier group in the list (GST on food before GST on
+  // everything). A GST line printed on the whole bill must not "prove" that a beer is food (PRD T8).
   const best = Math.min(...fits.map((f) => f.cost));
-  const top = fits.filter((f) => f.cost === best);
+  const firstGroup = groups.find((g) => fits.some((f) => f.cost === best && f.group === g));
+  const top = fits.filter((f) => f.cost === best && f.group === firstGroup);
   // Different item sets at the same cost: the arithmetic can't choose (e.g. two ₹300 items).
-  const key = (f: Fit) => [...f.flips.entries()].filter(([, k]) => k === f.group).map(([id]) => id).sort().join(',');
+  // Compare the resulting sides, not only what moved into the group: moving either of two ₹420 dishes out of
+  // "food" are different answers too.
+  const key = (f: Fit) => [...f.flips.entries()].map(([id, k]) => `${id}:${k}`).sort().join(',');
   const distinct = new Set(top.map(key));
-  if (distinct.size > 1) return 'tie';
-  return top[0];
+  if (distinct.size > 1) return { tie: [...new Set(top.flatMap((f) => [...f.flips.keys()]))] };
+  // Same items, several rates or bases fit within tolerance (e.g. 20% on drinks vs 14.5% on drinks + service
+  // charge): take the one the printed amount matches most closely.
+  const err = (f: Fit) => Math.abs(amount - (f.rate / 100) * f.base);
+  // Equally close: the plainer reading wins (tax on the items alone, not on items + service charge).
+  const rank = (f: Fit) => err(f) + (f.withSc ? 0.5 : 0);
+  return top.reduce((a, b) => (rank(b) < rank(a) ? b : a));
 }
 
 function splitWithSc(amount: number, base: number, sc: number, group: Group, label: string): ChargePart[] {
@@ -207,6 +217,7 @@ export function analyze(bill: BillDraft): Analysis {
   }
 
   const amountOf = (c: Charge) => c.amount ?? 0;
+  const ambiguous = new Set<string>();
   const resolvedGroup = new Map<string, Group>();
 
   // Tax lines with a printed rate first, then without; cess last (it may be a tax on a tax).
@@ -225,11 +236,20 @@ export function analyze(bill: BillDraft): Analysis {
 
     if (c.type === 'cess') {
       // A cess is usually a percentage of another tax line (e.g. cow cess = 20% of the liquor VAT).
+      // Its parent is printed to the paisa, so take the closest match (CGST can come within tolerance by chance).
       let parent: Charge | null = null;
+      let bestErr = Infinity;
+      // A cess named for liquor (cow cess, excise, bar) sits on the VAT whenever the VAT fits.
+      const liquor = /liquor|cow|bar|vat|excise/i.test(c.label);
+      const vatFits = taxLines.some((t) => t.type === 'vat' && (pr !== null ? [pr] : RATES.cessOnTax).some((r) => matches(amount, r, amountOf(t))));
       for (const t of taxLines) {
         if (t.id === c.id || t.type === 'cess') continue;
+        if (liquor && vatFits && t.type !== 'vat') continue;
         const rs = pr !== null ? [pr] : RATES.cessOnTax;
-        if (rs.some((r) => matches(amount, r, amountOf(t)))) { parent = t; break; }
+        for (const r of rs) {
+          const e = Math.abs(amount - (r / 100) * amountOf(t));
+          if (matches(amount, r, amountOf(t)) && (e < bestErr || (e === bestErr && t.type === 'vat'))) { parent = t; bestErr = e; }
+        }
       }
       if (parent && charges[parent.id]) {
         const p = charges[parent.id];
@@ -248,8 +268,13 @@ export function analyze(bill: BillDraft): Analysis {
     // With a printed rate we may flip tags; without one, only accept a clean fit.
     let fit = fitLine(ctx, amount, rates, groups, pr !== null);
     if (fit === null && pr === null) fit = fitLine(ctx, amount, rates, groups, false);
+    if (fit && 'tie' in fit) {
+      // The arithmetic proves a tag is wrong but can't say which: ask the payer about those items.
+      for (const id of fit.tie) if (!ctx.fixed.has(id)) ambiguous.add(id);
+      fit = null;
+    }
 
-    if (fit && fit !== 'tie') {
+    if (fit) {
       for (const [id, k] of fit.flips) ctx.member.set(id, k);
       if (fit.group !== 'all') {
         // The arithmetic decided every flexible item's side for this line.
@@ -287,7 +312,7 @@ export function analyze(bill: BillDraft): Analysis {
     kinds[i.id] = m ?? 'food';
     kindHow[i.id] = ctx.how.get(i.id) ?? 'default';
     if (kindHow[i.id] === 'math' && i.kind !== 'unclear' && m !== i.kind) moved.push(i.id);
-    if (m === null) unresolved.push(i.id);
+    if (m === null || (ambiguous.has(i.id) && kindHow[i.id] !== 'math' && kindHow[i.id] !== 'user')) unresolved.push(i.id);
   }
 
   const partGroups = Object.values(charges).flatMap((a) => a.parts.map((p) => p.group));

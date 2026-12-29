@@ -4,7 +4,7 @@
 //
 // Claiming is tick-only: whoever ticks an item shares its whole amount (all its quantity) equally.
 import type { BillDraft, Item } from './types';
-import { splitBill, type Claim, type PersonShare } from './split';
+import { allocate, splitBill, type Claim, type PersonShare } from './split';
 import type { Group } from './analyze';
 
 /** One person's tick on one item. `units` is kept for older rows and always ignored: a tick is an equal share. */
@@ -117,18 +117,16 @@ export function roomShares(bill: BillDraft, people: RoomPerson[], claims: ItemCl
 
 /** Each person's exact paise of each item, using the same allocation as the split engine. */
 function itemParts(bill: BillDraft, claims: ItemClaim[], ids: string[], pid: string): Record<string, number> {
+  // Same split as the engine (core/split.ts): equal parts, spare paise going round from the item's turn.
   const out: Record<string, number> = {};
-  for (const i of activeItems(bill)) {
+  bill.items.filter((i) => !i.isVoid && i.amount !== null).forEach((i, turn) => {
+    if ((i.amount ?? 0) === 0) return;
     const st = itemClaimStatus(i, claims, ids);
     const holders = st.claimedBy.length ? st.claimedBy : [UNCLAIMED];
     const k = holders.indexOf(pid);
-    if (k < 0) continue;
-    const n = holders.length;
-    const amount = i.amount ?? 0;
-    const base = Math.floor(Math.abs(amount) / n);
-    const extra = Math.abs(amount) - base * n;
-    out[i.id] = Math.sign(amount) * (base + (k < extra ? 1 : 0));
-  }
+    if (k < 0) return;
+    out[i.id] = allocate(i.amount as number, holders.map(() => 1), turn % holders.length)[k];
+  });
   return out;
 }
 

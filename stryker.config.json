@@ -1,0 +1,13 @@
+{
+  "testRunner": "vitest",
+  "vitest": { "dir": "core" },
+  "mutate": ["core/split.ts", "core/claims.ts", "core/analyze.ts", "core/reconcile.ts", "core/money.ts", "core/adjust.ts"],
+  "coverageAnalysis": "perTest",
+  "reporters": ["clear-text", "json", "progress"],
+  "jsonReporter": { "fileName": "evals/money/mutation-report.json" },
+  "concurrency": 2,
+  "timeoutMS": 20000,
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": true,
+  "thresholds": { "high": 90, "low": 85, "break": null }
+}
