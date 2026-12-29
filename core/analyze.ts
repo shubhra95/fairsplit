@@ -23,7 +23,8 @@ export interface Analysis {
   kinds: Record<string, 'food' | 'alcohol'>; // effective kind per active item
   kindHow: Record<string, KindHow>;
   moved: string[];        // items the arithmetic moved away from the AI's tag
-  unresolved: string[];   // items still "food or alcohol?" when that matters
+  unresolved: string[];   // items still "food or alcohol?" when that matters (the AI said "unclear")
+  doubtful: string[];     // the taxes say one of these confident tags is wrong but not which: the AI's guess stands, shown for a check
   charges: Record<string, ChargeAnalysis>;
   kindMatters: boolean;   // does food vs alcohol change anyone's share on this bill?
   kindVerified: boolean;  // every food- or alcohol-only tax line was confirmed by the arithmetic
@@ -213,7 +214,7 @@ export function analyze(bill: BillDraft): Analysis {
   if (mode === 'inclusive') {
     for (const c of bill.charges) charges[c.id] = { parts: [], how: 'included', rate: printedRate(c.label) };
     for (const i of active) { kinds[i.id] = (ctx.member.get(i.id) ?? 'food'); kindHow[i.id] = ctx.how.get(i.id)!; }
-    return { mode, kinds, kindHow, moved: [], unresolved: [], charges, kindMatters: false, kindVerified: false };
+    return { mode, kinds, kindHow, moved: [], unresolved: [], doubtful: [], charges, kindMatters: false, kindVerified: false };
   }
 
   const amountOf = (c: Charge) => c.amount ?? 0;
@@ -269,7 +270,7 @@ export function analyze(bill: BillDraft): Analysis {
     let fit = fitLine(ctx, amount, rates, groups, pr !== null);
     if (fit === null && pr === null) fit = fitLine(ctx, amount, rates, groups, false);
     if (fit && 'tie' in fit) {
-      // The arithmetic proves a tag is wrong but can't say which: ask the payer about those items.
+      // The arithmetic proves a tag is wrong but can't say which: keep the AI's confident guess, mark them for a check.
       for (const id of fit.tie) if (!ctx.fixed.has(id)) ambiguous.add(id);
       fit = null;
     }
@@ -307,12 +308,14 @@ export function analyze(bill: BillDraft): Analysis {
 
   const moved: string[] = [];
   const unresolved: string[] = [];
+  const doubtful: string[] = [];
   for (const i of active) {
     const m = i.amount === null ? (i.kind === 'unclear' ? null : i.kind) : ctx.member.get(i.id) ?? null;
     kinds[i.id] = m ?? 'food';
     kindHow[i.id] = ctx.how.get(i.id) ?? 'default';
     if (kindHow[i.id] === 'math' && i.kind !== 'unclear' && m !== i.kind) moved.push(i.id);
-    if (m === null || (ambiguous.has(i.id) && kindHow[i.id] !== 'math' && kindHow[i.id] !== 'user')) unresolved.push(i.id);
+    if (m === null) unresolved.push(i.id);
+    else if (ambiguous.has(i.id) && kindHow[i.id] !== 'math' && kindHow[i.id] !== 'user') doubtful.push(i.id);
   }
 
   const partGroups = Object.values(charges).flatMap((a) => a.parts.map((p) => p.group));
@@ -325,5 +328,5 @@ export function analyze(bill: BillDraft): Analysis {
   const sideLines = bill.charges.filter((c) => charges[c.id].parts.some((p) => p.group !== 'all') && TAX_TYPES.has(c.type));
   const kindVerified = kindMatters && sideLines.length > 0 && sideLines.every((c) => charges[c.id].how === 'math') && unresolved.length === 0;
 
-  return { mode, kinds, kindHow, moved, unresolved, charges, kindMatters, kindVerified };
+  return { mode, kinds, kindHow, moved, unresolved, doubtful, charges, kindMatters, kindVerified };
 }

@@ -121,11 +121,13 @@ describe('Odd inputs', () => {
     expect(split(bill([c1, c2], [], 120), ['A', 'B'], [[c1, 'A'], [c2, 'B']]).rupees).toEqual({ A: 60, B: 60 });
   });
 
-  it('two identical ₹420 lines, one tagged wrongly: the payer is asked, not guessed for', () => {
+  it('two identical ₹420 lines, one tagged wrongly: the AI’s guess stands, both marked for the payer to check', () => {
     // Food 1,000 + two ₹420 lines, AI tagged both as food. CGST/SGST 2.5% of 1,420 = 35.50 each and VAT 10% of 420
     // = 42 prove one of them is a drink, but not which one.
     const f = item('THALI', 1000), x = item('SPECIAL 1', 420), y = item('SPECIAL 2', 420);
     const bl = bill([f, x, y], [charge('CGST @ 2.5%', 'cgst', 35.5), charge('SGST @ 2.5%', 'sgst', 35.5), charge('VAT @ 10%', 'vat', 42)], 1953);
-    expect(reconcile(bl).analysis.unresolved.sort()).toEqual([x.id, y.id].sort());
+    const a = reconcile(bl).analysis;
+    expect(a.unresolved).toEqual([]);
+    expect(a.doubtful.sort()).toEqual([x.id, y.id].sort());
   });
 });

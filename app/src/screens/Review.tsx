@@ -277,6 +277,9 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 <h2 id="items-h">Items <span className="count">{draft.items.filter((i) => !i.isVoid).length}</span></h2>
                 <span className="muted small">Sum {formatINR(recon.itemsSum)}</span>
               </div>
+              {recon.showKind && (
+                <p className="kind-hint small muted"><DrinkIcon /> marks drinks with alcohol, which are taxed separately. Tap a line to change it.</p>
+              )}
               <ul className="lines">
                 {draft.items.map((it) => {
                   const reasons = recon.flags[it.id] ?? [];
@@ -284,17 +287,25 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                   const needs = reasons.length > 0 || suggested.has(it.id) || recon.analysis.unresolved.includes(it.id) || it.amount === null || (it.source === 'user' && !it.printedName);
                   if (!needs && !openRows.has(it.id)) {
                     const eff = recon.analysis.kinds[it.id] ?? 'food';
+                    const drink = recon.showKind && !it.isVoid && eff === 'alcohol';
+                    const doubt = recon.showKind && recon.analysis.doubtful.includes(it.id);
+                    const sub = [
+                      it.qty !== 1 ? `${it.qty} × ${formatINR(it.unitPrice)}` : it.readableName ? it.printedName : '',
+                      it.isVoid ? 'Void, not counted' : '',
+                      recon.lineNotes[it.id] ? 'tax included ✓' : '',
+                    ].filter(Boolean).join(' · ');
                     return (
                       <li key={it.id} id={`row-${it.id}`} className={`${cls} compact`}>
-                        <button className="line-compact" onClick={() => toggleRow(it.id)} aria-label={`Edit ${it.readableName || it.printedName || 'item'}`}>
+                        <button className="line-compact" onClick={() => toggleRow(it.id)}
+                          aria-label={`Edit ${it.readableName || it.printedName || 'item'}${drink ? ', alcohol' : ''}`}>
                           <span className="lc-name">
-                            <strong>{it.readableName || it.printedName || 'Item'}</strong>
-                            <span className="small muted">
-                              {it.qty !== 1 ? `${it.qty} × ${formatINR(it.unitPrice)}` : it.readableName ? it.printedName : ''}
-                              {recon.showKind && !it.isVoid && eff === 'alcohol' ? ' · Alcohol' : ''}
-                              {it.isVoid ? ' · Void, not counted' : ''}
-                              {recon.lineNotes[it.id] ? ' · tax included ✓' : ''}
-                            </span>
+                            <strong>{drink && <DrinkIcon />}{it.readableName || it.printedName || 'Item'}</strong>
+                            {(sub || doubt) && (
+                              <span className="small muted">
+                                {sub}
+                                {doubt && <span className="lc-doubt">{sub ? ' · ' : ''}Drink or food?</span>}
+                              </span>
+                            )}
                           </span>
                           <span className="lc-amt">{formatINR(it.amount)}</span>
                           <span className="lc-edit" aria-hidden="true">Edit</span>
@@ -437,5 +448,14 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
         </div>
       )}
     </>
+  );
+}
+
+/** A small cocktail glass, marking alcohol on the review list. */
+function DrinkIcon() {
+  return (
+    <svg className="drink-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d="M2.5 2.5h11L8 8.6zM8 8.6V13M5 13.5h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

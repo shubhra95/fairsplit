@@ -15,8 +15,10 @@ export function runCase(c: Case) {
   const people: RoomPerson[] = c.people.map((id) => ({ id, name: id, isOwner: id === 'p0', submittedAt: 1 }));
   const claims = Object.entries(c.ticks).flatMap(([itemId, who]) => who.map((participantId) => ({ itemId, participantId })));
   const s = roomShares(c.bill, people, claims);
-  // When the arithmetic can't tell which item is the drink, the app asks the payer instead of guessing.
-  const asked = reconcile(c.bill).analysis.unresolved.length > 0;
+  // When the arithmetic can't tell which item is the drink, the AI's guess stands and the payer sees those
+  // lines marked "Check: drink or food?" on the review screen. Either way the payer has been warned.
+  const a = reconcile(c.bill).analysis;
+  const asked = a.unresolved.length > 0 || a.doubtful.length > 0;
   const got: Record<string, number> = Object.fromEntries(c.people.map((p) => [p, s.people[p].total]));
   got[UNCLAIMED] = s.unclaimed?.total ?? 0;
   const diffs = Object.keys(c.expected).map((p) => {
@@ -32,7 +34,7 @@ describe(`Second calculator: ${cases.length} random bills`, () => {
   it('every share is within rounding of the exact share, unless the payer is asked about a tag', () => {
     const asked = results.filter(({ r }) => r.asked);
     const wrongTags = results.filter(({ c }) => c.features.includes('wrong_tag'));
-    console.log(`wrong AI tags: ${wrongTags.length}; fixed by the arithmetic: ${wrongTags.filter(({ r }) => !r.asked).length}; payer asked: ${asked.length}`);
+    console.log(`wrong AI tags: ${wrongTags.length}; fixed by the arithmetic: ${wrongTags.filter(({ r }) => !r.asked).length}; payer warned: ${asked.length}`);
     const bad = results.filter(({ r }) => !r.asked && r.diffs.some((d) => d.off > d.allowed))
       .map(({ c, r }) => ({ id: c.id, features: c.features.join(','), worst: r.diffs.sort((a, b) => b.off - a.off)[0] }));
     if (bad.length) console.log('disagreements', bad.length, JSON.stringify(bad.slice(0, 8)));

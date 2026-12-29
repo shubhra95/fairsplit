@@ -206,3 +206,8 @@ input, select { border-radius: 12px; border-width: 2px; background: var(--surfac
 .charges-section > summary::-webkit-details-marker { display: none; }
 .charges-section > summary h2::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-4px); }
 .charges-section[open] > summary h2::after { transform: rotate(-135deg) translateY(-1px); }
+/* Alcohol marker on the review list (only when food or alcohol changes someone's share) */
+.drink-icon { display: inline-block; vertical-align: -2px; margin-right: 6px; color: var(--calm); }
+.kind-hint { margin: -4px 0 10px; }
+.kind-hint .drink-icon { margin-right: 4px; }
+.lc-doubt { color: #9a5b00; font-weight: 600; }
