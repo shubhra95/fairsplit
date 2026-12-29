@@ -1,0 +1,725 @@
+[
+ {
+  "name": "Hotel Udupi Grand",
+  "source": "real, confirmed on the live site",
+  "bill": {
+   "restaurant": "HOTEL UDUPI GRAND",
+   "billDate": "2026-12-21",
+   "items": [
+    {
+     "id": "i0",
+     "printedName": "MASALA DOSA",
+     "readableName": null,
+     "qty": 3,
+     "unitPrice": 9000,
+     "amount": 27000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i1",
+     "printedName": "IDLI VADA",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 7000,
+     "amount": 14000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i2",
+     "printedName": "FILTER COFFEE",
+     "readableName": null,
+     "qty": 4,
+     "unitPrice": 4000,
+     "amount": 16000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i3",
+     "printedName": "RAVA KESARI",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 8000,
+     "amount": 8000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    }
+   ],
+   "charges": [
+    {
+     "id": "c0",
+     "label": "CGST 2.5%",
+     "type": "cgst",
+     "amount": 1625,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c1",
+     "label": "SGST 2.5%",
+     "type": "sgst",
+     "amount": 1625,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c2",
+     "label": "ROUND OFF",
+     "type": "round_off",
+     "amount": -50,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    }
+   ],
+   "subtotalPrinted": 65000,
+   "totalPrinted": 68200
+  }
+ },
+ {
+  "name": "Hangover Xi & Plan B",
+  "source": "real, confirmed on the live site",
+  "bill": {
+   "restaurant": "HANGOVER XI & PLAN B",
+   "billDate": "2022-06-11",
+   "items": [
+    {
+     "id": "i0",
+     "printedName": "FISH N CHIPS",
+     "readableName": "Fish and Chips",
+     "qty": 1,
+     "unitPrice": 55000,
+     "amount": 55000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i1",
+     "printedName": "SODA",
+     "readableName": null,
+     "qty": 4,
+     "unitPrice": 10000,
+     "amount": 40000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i2",
+     "printedName": "CHICKEN 65",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 45000,
+     "amount": 45000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i3",
+     "printedName": "MINERAL WATER",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 10000,
+     "amount": 20000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i4",
+     "printedName": "COSMOPOLITAN",
+     "readableName": null,
+     "qty": 3,
+     "unitPrice": 55000,
+     "amount": 165000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i5",
+     "printedName": "KINGFISHER UL",
+     "readableName": "Kingfisher Ultra",
+     "qty": 7,
+     "unitPrice": 40000,
+     "amount": 280000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i6",
+     "printedName": "ABSOLUT",
+     "readableName": "Absolut Vodka",
+     "qty": 10,
+     "unitPrice": 50000,
+     "amount": 500000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i7",
+     "printedName": "GREY GOOSE",
+     "readableName": "Grey Goose Vodka",
+     "qty": 1,
+     "unitPrice": 75000,
+     "amount": 75000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i8",
+     "printedName": "JACK DANIELS",
+     "readableName": "Jack Daniels Whisky",
+     "qty": 1,
+     "unitPrice": 80000,
+     "amount": 80000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i9",
+     "printedName": "JIM BEAM",
+     "readableName": "Jim Beam Bourbon",
+     "qty": 6,
+     "unitPrice": 45000,
+     "amount": 270000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i10",
+     "printedName": "BLACK DOG 8 Y",
+     "readableName": "Black Dog 8 Year Old Whisky",
+     "qty": 11,
+     "unitPrice": 35000,
+     "amount": 385000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i11",
+     "printedName": "BLACK DOG 12'",
+     "readableName": "Black Dog 12 Year Old Whisky",
+     "qty": 13,
+     "unitPrice": 50000,
+     "amount": 650000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    }
+   ],
+   "charges": [
+    {
+     "id": "c0",
+     "label": "SERC @ 10%",
+     "type": "service_charge",
+     "amount": 231502,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c1",
+     "label": "State Gst @ 2.5%",
+     "type": "sgst",
+     "amount": 9248,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c2",
+     "label": "Gst @ 2.5%",
+     "type": "gst",
+     "amount": 9248,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c3",
+     "label": "Round Off",
+     "type": "round_off",
+     "amount": 3,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    }
+   ],
+   "subtotalPrinted": 2565000,
+   "totalPrinted": 2565000
+  }
+ },
+ {
+  "name": "Bbsr Maggi 2",
+  "source": "real, confirmed on the live site",
+  "bill": {
+   "restaurant": "BBSR MAGGI 2",
+   "billDate": "2026-12-26",
+   "items": [
+    {
+     "id": "i0",
+     "printedName": "MAG SPECIAL MASALA NOODLE",
+     "readableName": "Maggi special masala noodle",
+     "qty": 2,
+     "unitPrice": 21905,
+     "amount": 46001,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai",
+     "lineTax": 2191,
+     "lineTaxRate": 5
+    },
+    {
+     "id": "i1",
+     "printedName": "MAG ADD ON VEG",
+     "readableName": "Maggi add on veg",
+     "qty": 2,
+     "unitPrice": 1905,
+     "amount": 4001,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai",
+     "lineTax": 191,
+     "lineTaxRate": 5
+    },
+    {
+     "id": "i2",
+     "printedName": "MAG ADD ON CORN",
+     "readableName": "Maggi add on corn",
+     "qty": 2,
+     "unitPrice": 2857,
+     "amount": 6000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai",
+     "lineTax": 286,
+     "lineTaxRate": 5
+    }
+   ],
+   "charges": [
+    {
+     "id": "c0",
+     "label": "Round-",
+     "type": "round_off",
+     "amount": -1,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c1",
+     "label": "SGST 2.5",
+     "type": "sgst",
+     "amount": 1333,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c2",
+     "label": "CGST 2.5",
+     "type": "cgst",
+     "amount": 1333,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    }
+   ],
+   "subtotalPrinted": 53334,
+   "totalPrinted": 56000
+  }
+ },
+ {
+  "name": "V&Ro Hospitality Pvt Ltd",
+  "source": "real, confirmed on the live site",
+  "bill": {
+   "restaurant": "V&RO HOSPITALITY PVT LTD",
+   "billDate": "2023-05-30",
+   "items": [
+    {
+     "id": "i0",
+     "printedName": "GINGER ALE",
+     "readableName": null,
+     "qty": 3,
+     "unitPrice": 13000,
+     "amount": 39000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i1",
+     "printedName": "Brownie",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 23000,
+     "amount": 46000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i2",
+     "printedName": "Seasoned Fries",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 27000,
+     "amount": 27000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i3",
+     "printedName": "Tuesday 1 Dozer NAKED PERI PERI",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 31500,
+     "amount": 31500,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i4",
+     "printedName": "Tuesday 1/2 Doz NAKED PERI PERI SPICY GARLIC",
+     "readableName": null,
+     "qty": 10,
+     "unitPrice": 22500,
+     "amount": 225000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i5",
+     "printedName": "MANGOBLOOM*",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 28000,
+     "amount": 28000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i6",
+     "printedName": "TEETOTTALERS",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 28000,
+     "amount": 28000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i7",
+     "printedName": "ELECTRIC CURF",
+     "readableName": null,
+     "qty": 1,
+     "unitPrice": 28000,
+     "amount": 28000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    }
+   ],
+   "charges": [
+    {
+     "id": "c0",
+     "label": "SERC @ 10%",
+     "type": "service_charge",
+     "amount": 45250,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c1",
+     "label": "State Gst @ 2.5%",
+     "type": "sgst",
+     "amount": 12449,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c2",
+     "label": "Central Gst @ 2.5%",
+     "type": "cgst",
+     "amount": 12449,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c3",
+     "label": "Round Off",
+     "type": "round_off",
+     "amount": -48,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    }
+   ],
+   "subtotalPrinted": 452500,
+   "totalPrinted": 522600
+  }
+ },
+ {
+  "name": "The Bangalore Social Kitchen",
+  "source": "real, adds up (not yet confirmed)",
+  "bill": {
+   "restaurant": "THE BANGALORE SOCIAL KITCHEN",
+   "billDate": "2026-12-20",
+   "items": [
+    {
+     "id": "i0",
+     "printedName": "PNR TKA MSL",
+     "readableName": "Paneer tikka masala",
+     "qty": 1,
+     "unitPrice": 34000,
+     "amount": 34000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i1",
+     "printedName": "CHKN BIRYANI",
+     "readableName": "Chicken biryani",
+     "qty": 2,
+     "unitPrice": 38000,
+     "amount": 76000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i2",
+     "printedName": "BTR NAAN",
+     "readableName": "Butter naan",
+     "qty": 4,
+     "unitPrice": 7000,
+     "amount": 28000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i3",
+     "printedName": "VEG MANCHOW SOUP",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 16000,
+     "amount": 32000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i4",
+     "printedName": "FRESH LIME SODA",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 11000,
+     "amount": 22000,
+     "kind": "food",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i5",
+     "printedName": "KF PREMIUM 650",
+     "readableName": "Kingfisher premium 650ml",
+     "qty": 3,
+     "unitPrice": 30000,
+     "amount": 90000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    },
+    {
+     "id": "i6",
+     "printedName": "OLD MONK 60ML",
+     "readableName": null,
+     "qty": 2,
+     "unitPrice": 25000,
+     "amount": 50000,
+     "kind": "alcohol",
+     "confidence": "high",
+     "isVoid": false,
+     "source": "ai",
+     "edited": false,
+     "kindBy": "ai"
+    }
+   ],
+   "charges": [
+    {
+     "id": "c0",
+     "label": "SERVICE CHARGE 5%",
+     "type": "service_charge",
+     "amount": 16600,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c1",
+     "label": "CGST 2.5%",
+     "type": "cgst",
+     "amount": 4800,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c2",
+     "label": "SGST 2.5%",
+     "type": "sgst",
+     "amount": 4800,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c3",
+     "label": "VAT ON LIQUOR 10%",
+     "type": "vat",
+     "amount": 14000,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    },
+    {
+     "id": "c4",
+     "label": "ROUND OFF",
+     "type": "round_off",
+     "amount": 0,
+     "confidence": "high",
+     "source": "ai",
+     "edited": false
+    }
+   ],
+   "subtotalPrinted": 332000,
+   "totalPrinted": 372200
+  }
+ }
+]
