@@ -1,7 +1,7 @@
 // Review screen (frontend doc: Block 1 screen 3 and "Review screen rules").
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  formatINR, newId, reconcile,
+  chargeTypeOf, formatINR, newId, reconcile,
   type BillDraft, type Charge, type ChargeType, type FlagReason, type Item,
 } from '@core';
 import ChargeNote from '../components/ChargeNote';
@@ -23,6 +23,7 @@ function flagText(reason: FlagReason, item: Item): string {
     case 'missing_amount': return 'Amount missing.';
     case 'kind_unclear': return 'Food, or a drink with alcohol? The bill\'s taxes depend on it.';
     case 'tax_twice': return 'This price already includes its tax, but the bill adds the tax again. Check the bill.';
+    case 'looks_like_tax': return 'This looks like a tax or charge, not a dish.';
     case 'math_mismatch': {
       const calc = Math.round(item.qty * (item.unitPrice ?? 0));
       return `${item.qty} × ${formatINR(item.unitPrice)} = ${formatINR(calc)}, not ${formatINR(item.amount)}.`;
@@ -148,6 +149,12 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
     if (manual && (bill.draft?.items.length ?? 0) === 0) { dirty.current = true; flush(); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** A tax line read as a dish: move it to the taxes, same label and amount. */
+  function moveToTaxes(it: Item) {
+    const c: Charge = { id: newId('c'), label: it.printedName, type: chargeTypeOf(undefined, it.printedName), amount: it.amount, confidence: 'high', source: 'user', edited: true };
+    update({ ...draft, items: draft.items.filter((x) => x.id !== it.id), charges: [...draft.charges, c] });
+  }
+
   function setItem(id: string, patch: Partial<Item>, recalc = false) {
     update({
       ...draft,
@@ -260,6 +267,12 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
             <div className="sticky-banner">
               <Banner r={recon} total={draft.totalPrinted} onAddItem={addItem}
                 onFocusTotal={() => { totalRef.current?.scrollIntoView({ block: 'center' }); totalRef.current?.querySelector('input')?.focus(); }} />
+              {recon.taxNotes.length > 0 && (
+                <p className="tax-note small" role="status">
+                  {recon.taxNotes.map((cid) => draft.charges.find((c) => c.id === cid)?.label).filter(Boolean).join(', ')}
+                  {recon.taxNotes.length > 1 ? " don't" : " doesn't"} match the {draft.charges.find((c) => c.id === recon.taxNotes[0])?.type === 'vat' ? 'drinks' : 'dishes'} {recon.taxNotes.length > 1 ? "they're" : "it's"} charged on. Check the amounts against the photo.
+                </p>
+              )}
               {suggested.size > 0 && (
                 <p className="check-first small">
                   Check first:{' '}
@@ -373,6 +386,9 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                           );
                         })()}
                         {reasons.map((r) => <span key={r} className="flag">{flagText(r, it)}</span>)}
+                        {reasons.includes('looks_like_tax') && (
+                          <button className="btn small move-tax" onClick={() => moveToTaxes(it)}>Move to taxes</button>
+                        )}
                         {!reasons.length && suggested.has(it.id) && <span className="flag soft">Check this line against the photo.</span>}
                         {openRows.has(it.id) && !needs && <button className="linkbtn small done-edit" onClick={() => toggleRow(it.id)}>Done</button>}
                       </div>

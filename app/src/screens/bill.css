@@ -211,3 +211,6 @@ input, select { border-radius: 12px; border-width: 2px; background: var(--surfac
 .kind-hint { margin: -4px 0 10px; }
 .kind-hint .drink-icon { margin-right: 4px; }
 .lc-doubt { display: block; color: #9a5b00; font-weight: 600; }
+/* A tax line that no longer matches its dishes, on a bill that adds up */
+.tax-note { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--saffron-bg); color: #7a4a00; line-height: 1.35; }
+.move-tax { margin-top: 6px; }

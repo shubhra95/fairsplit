@@ -54,7 +54,7 @@ export interface BillDraft {
 
 export type ReconState = 'ok' | 'missing' | 'extra' | 'unverified' | 'empty';
 
-export type FlagReason = 'low_confidence' | 'math_mismatch' | 'missing_amount' | 'kind_unclear' | 'tax_twice';
+export type FlagReason = 'low_confidence' | 'math_mismatch' | 'missing_amount' | 'kind_unclear' | 'tax_twice' | 'looks_like_tax';
 
 /** A line whose amount differs from qty × rate only by its own tax, as printed on the bill. */
 export interface LineNote { base: number; tax: number; rate: number | null; how: 'printed' | 'pattern' }
@@ -67,6 +67,7 @@ export interface Reconciliation {
   gap: number;                 // totalPrinted - computedTotal (0 when unverified)
   subtotalGap: number | null;  // subtotalPrinted - itemsSum, null if no printed subtotal or within tolerance
   flags: Record<string, FlagReason[]>; // item id -> reasons
+  taxNotes: string[]; // tax lines with a printed rate that don't match the dishes they're charged on, on a bill that adds up
   suggested: string[];         // item ids to check first when there is a gap
   showKind: boolean;           // whether food/alcohol tags matter on this bill
   lineNotes: Record<string, LineNote>; // lines whose price includes their tax, checked against the bill

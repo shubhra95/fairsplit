@@ -1,6 +1,49 @@
 // Reconciliation: does what we read add up to what the bill printed?
 // The same function runs live in the browser and at confirm time on the server.
 import type { BillDraft, FlagReason, Item, LineNote, Reconciliation } from './types';
+import { looksLikeTax } from './taxname';
+export { looksLikeTax } from './taxname';
+
+// Digit pairs a reader typically confuses on thermal paper.
+const LOOKALIKE = new Set(['08', '06', '09', '17', '14', '27', '23', '38', '35', '49', '56', '58', '68'].flatMap((p) => [p, p[1] + p[0]]));
+
+/** Two whole-paise amounts that differ in exactly one digit: 0 if not, 1 if any digit, 2 if a lookalike pair. */
+function digitApart(a: number, b: number): number {
+  const x = String(Math.abs(a)), y = String(Math.abs(b));
+  if (x.length !== y.length || a === b) return 0;
+  let d = 0, pair = '';
+  for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) { d++; pair = x[k] + y[k]; }
+  return d !== 1 ? 0 : LOOKALIKE.has(pair) ? 2 : 1;
+}
+const oneDigitApart = (a: number, b: number) => digitApart(a, b) > 0;
+
+/**
+ * When the bill is off by `err` (lines too high by err; negative = too low), which lines could explain it?
+ * A line that IS the gap (made up or read twice), one whose amount fixed by the gap is one digit away, a lost
+ * decimal point, a quantity or rate misread with the amount read to match. Tax lines that no longer match
+ * their dishes point at that group. Highest score first; only lines with real evidence.
+ */
+function suspects(active: Item[], err: number, groupHit: Set<string>): string[] {
+  const scored = active.filter((i) => i.amount !== null).map((i) => {
+    const a = i.amount as number;
+    const orig = a - err;
+    let s = 0;
+    if (err > 0 && Math.abs(a - err) <= TOLERANCE) s += 3;
+    if (orig > 0) s += [0, 3, 4][digitApart(a, orig)];
+    if (orig > 0 && (a === orig * 10 || orig === a * 10)) s += 3;
+    if (orig > 0 && i.unitPrice) {
+      const q = orig / i.unitPrice;
+      if (Number.isInteger(q) && q >= 1 && q <= 99 && q !== i.qty) s += 2;
+      // A rate misread only adds evidence when the quantity is more than 1 (else it is the amount check again).
+      if (i.qty > 1 && Number.isInteger(orig / i.qty)) s += [0, 2, 3][digitApart(i.unitPrice, orig / i.qty)];
+    }
+    if (s > 0 && groupHit.has(i.id)) s += 1;
+    return { id: i.id, s };
+  }).filter((x) => x.s >= 2);
+  if (!scored.length) return [];
+  const best = Math.max(...scored.map((x) => x.s));
+  return scored.filter((x) => x.s === best).map((x) => x.id);
+}
 import { analyze, printedRate } from './analyze';
 
 /** ₹1 tolerance for unprinted rounding. */
@@ -83,6 +126,36 @@ function explainLineTax(bill: BillDraft, active: Item[]): { notes: Record<string
   return { notes: candidates, twice: false };
 }
 
+const factorOf = (bill: BillDraft, items: number) => {
+  const disc = bill.charges.filter((x) => x.type === 'discount').reduce((s, x) => s + (x.amount ?? 0), 0);
+  return items > 0 ? (items + disc) / items : 1;
+};
+
+/**
+ * Is this tax line off by more than rounding? Restaurants round per line or on a slightly different base, so a
+ * few paise (V&RO's GST is 5 paise off a clean 2.5%) is normal. It counts as off only when the dishes it implies
+ * differ from every plausible base by more than ₹5 and 0.5%.
+ */
+function taxOff(bill: BillDraft, active: Item[], analysis: Reconciliation['analysis'], cid: string): number | null {
+  const c = bill.charges.find((x) => x.id === cid);
+  const rate = c ? analysis.charges[cid]?.rate : null;
+  if (!c || !rate || !c.amount) return null;
+  const sumOf = (g: 'food' | 'alcohol' | 'all') => active.filter((i) => g === 'all' || analysis.kinds[i.id] === g).reduce((s, i) => s + (i.amount ?? 0), 0);
+  const items = sumOf('all');
+  const sc = bill.charges.filter((x) => x.type === 'service_charge').reduce((s, x) => s + (x.amount ?? 0), 0);
+  const disc = bill.charges.filter((x) => x.type === 'discount').reduce((s, x) => s + (x.amount ?? 0), 0);
+  const factor = items > 0 ? (items + disc) / items : 1;
+  const implied = c.amount / (rate / 100);
+  const bases = (['food', 'alcohol', 'all'] as const).flatMap((g) => {
+    const b = sumOf(g);
+    return [b, b * factor, b + sc, (b + sc) * factor];
+  }).filter((b) => b > 0);
+  if (!bases.length) return null;
+  const nearest = bases.reduce((best, b) => (Math.abs(b - implied) < Math.abs(best - implied) ? b : best));
+  // How far the dishes are from what the tax implies (positive: dishes read too high).
+  return Math.abs(nearest - implied) > Math.max(500, 0.005 * nearest) ? nearest / factorOf(bill, items) - implied / factorOf(bill, items) : null;
+}
+
 export function reconcile(bill: BillDraft): Reconciliation {
   const active = bill.items.filter((i) => !i.isVoid);
   const itemsSum = active.reduce((s, i) => s + (i.amount ?? 0), 0);
@@ -105,6 +178,7 @@ export function reconcile(bill: BillDraft): Reconciliation {
       reasons.push(twice ? 'tax_twice' : 'math_mismatch');
     }
     if (showKind && unresolved.has(item.id)) reasons.push('kind_unclear');
+    if (looksLikeTax(item.printedName)) reasons.push('looks_like_tax');
     if (reasons.length) flags[item.id] = reasons;
   }
 
@@ -127,10 +201,25 @@ export function reconcile(bill: BillDraft): Reconciliation {
     state = Math.abs(gap) <= TOLERANCE ? 'ok' : gap > 0 ? 'missing' : 'extra';
   }
 
-  // When there's a gap, point at flagged lines first, else the lines closest to the gap.
+  // Tax lines with a printed rate that no grouping of the dishes explains. On a bill that still adds up this is
+  // the only sign of two misreads that cancel out, so it's shown; on a bill that doesn't, it helps point.
+  // Bills whose prices include the tax (the lines are only a breakdown) never get here: their mode is 'inclusive',
+  // or their lines carry the tax themselves.
+  const unexplained = (mode === 'added' && Object.keys(lineNotes).length === 0 ? analysis.unexplained : [])
+    .filter((cid) => taxOff(bill, active, analysis, cid) !== null);
+  const taxNotes = state === 'ok' || state === 'unverified' ? unexplained : [];
+  const groupHit = new Set<string>();
+  for (const cid of unexplained) {
+    const c = bill.charges.find((x) => x.id === cid);
+    const g = c?.type === 'vat' ? 'alcohol' : 'food';
+    for (const i of active) if (analysis.kinds[i.id] === g) groupHit.add(i.id);
+  }
+
+  // When there's a gap, point at flagged lines first, then lines the gap itself explains, else the closest.
   let suggested: string[] = [];
   if (state === 'missing' || state === 'extra') {
-    suggested = active.filter((i) => flags[i.id]).map((i) => i.id);
+    suggested = active.filter((i) => flags[i.id]?.some((r) => r === 'math_mismatch' || r === 'missing_amount' || r === 'tax_twice')).map((i) => i.id);
+    if (suggested.length === 0) suggested = suspects(active, -gap, groupHit);
     if (suggested.length === 0) {
       const target = Math.abs(subtotalGap ?? gap);
       suggested = [...active]
@@ -141,7 +230,15 @@ export function reconcile(bill: BillDraft): Reconciliation {
     }
   }
 
-  return { state, itemsSum, chargesSum, computedTotal, gap, subtotalGap, flags, suggested, showKind, lineNotes, mode, analysis };
+  // The bill adds up but a tax line doesn't: its dishes are off by about `off`; point at a line that explains it.
+  if (taxNotes.length && suggested.length === 0) {
+    const cid = taxNotes[0];
+    const off = Math.round(taxOff(bill, active, analysis, cid) ?? 0);
+    const g = bill.charges.find((x) => x.id === cid)?.type === 'vat' ? 'alcohol' : 'food';
+    const inGroup = active.filter((i) => analysis.kinds[i.id] === g);
+    suggested = suspects(inGroup, off, new Set(inGroup.map((i) => i.id))).slice(0, 3);
+  }
+  return { state, itemsSum, chargesSum, computedTotal, gap, subtotalGap, flags, suggested, showKind, lineNotes, mode, analysis, taxNotes };
 }
 
 /**

@@ -5,7 +5,7 @@
 // Report: evals/stage2/report.json, and a table on the console.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { reconcile, roomShares, type BillDraft, type Item, type RoomPerson } from '../../core/index';
+import { moveTaxLines, reconcile, roomShares, type BillDraft, type Item, type RoomPerson } from '../../core/index';
 
 // ---------------------------------------------------------------- truth bills
 interface Truth { name: string; source: string; bill: BillDraft }
@@ -57,15 +57,19 @@ function sharesOf(b: BillDraft, truth: BillDraft): number[] {
 }
 /** Does the mistake move anyone's share by more than ₹1, compared with the true bill? */
 const harms = (b: BillDraft, truth: BillDraft) => {
-  const a = sharesOf(truth, truth), z = sharesOf(b, truth);
+  // a line the clean-up moved to the taxes is ticked by nobody
+  const a = sharesOf(truth, truth), z = sharesOf(moveTaxLines(b), truth);
   return a.some((x, k) => Math.abs(x - z[k]) > 100);
 };
 
 /** What the review screen would show. `target` is the changed item id (null when the change isn't one line). */
-function look(b: BillDraft, target: string | null, cleanHow: Record<string, string>): Outcome {
+function look(b0: BillDraft, target: string | null, cleanHow: Record<string, string>): Outcome {
+  // The reading passes through the same clean-up the app runs on every AI reading (tax lines out of the dishes).
+  const b = moveTaxLines(b0);
+  if (target && !b.items.some((i) => i.id === target)) return { caught: true, pointed: true, visible: 'fixed', hiddenTaxSignal: false, shown: 0 };
   const r = reconcile(b);
   const marked = Object.entries(r.flags).filter(([, rs]) => rs.some((x) => x !== 'kind_unclear')).map(([id]) => id);
-  const caught = r.state !== 'ok' || marked.length > 0;
+  const caught = r.state !== 'ok' || marked.length > 0 || r.taxNotes.length > 0;
   const twin = target === 'dup' ? b.items.find((i) => i.id !== 'dup' && i.printedName === b.items.find((x) => x.id === 'dup')?.printedName)?.id : undefined;
   const hit = (id: string | undefined) => !!id && (marked.includes(id) || r.suggested.includes(id));
   const pointed = target === null ? null : hit(target) || hit(twin);

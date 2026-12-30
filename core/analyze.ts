@@ -5,6 +5,7 @@
 // backwards from its amount to the group it must cover, and correct food/alcohol tags when the
 // arithmetic proves them wrong.
 import type { BillDraft, Charge, Item } from './types';
+import { looksLikeTax } from './taxname';
 
 export type Group = 'food' | 'alcohol' | 'all';
 export type ChargeHow = 'math' | 'label' | 'default' | 'included';
@@ -25,6 +26,7 @@ export interface Analysis {
   moved: string[];        // items the arithmetic moved away from the AI's tag
   unresolved: string[];   // items still "food or alcohol?" when that matters (the AI said "unclear")
   doubtful: string[];     // the taxes say one of these confident tags is wrong but not which: the AI's guess stands, shown for a check
+  unexplained: string[];  // tax lines with a printed rate that no grouping of the dishes explains (something is misread)
   charges: Record<string, ChargeAnalysis>;
   kindMatters: boolean;   // does food vs alcohol change anyone's share on this bill?
   kindVerified: boolean;  // every food- or alcohol-only tax line was confirmed by the arithmetic
@@ -205,7 +207,8 @@ export function analyze(bill: BillDraft): Analysis {
   if (itemsSum > 0 && discounts !== 0) ctx.factor = (itemsSum + discounts) / itemsSum;
 
   for (const i of active) {
-    const userSet = i.kindBy === 'user' && i.kind !== 'unclear';
+    // A line named like a tax ("CGST 2.5%") is never re-tagged to make the taxes fit: it is marked instead.
+    const userSet = (i.kindBy === 'user' && i.kind !== 'unclear') || looksLikeTax(i.printedName);
     ctx.member.set(i.id, i.kind === 'unclear' ? null : i.kind);
     if (userSet) ctx.fixed.add(i.id);
     ctx.how.set(i.id, userSet ? 'user' : i.kind === 'unclear' ? 'default' : 'ai');
@@ -214,11 +217,12 @@ export function analyze(bill: BillDraft): Analysis {
   if (mode === 'inclusive') {
     for (const c of bill.charges) charges[c.id] = { parts: [], how: 'included', rate: printedRate(c.label) };
     for (const i of active) { kinds[i.id] = (ctx.member.get(i.id) ?? 'food'); kindHow[i.id] = ctx.how.get(i.id)!; }
-    return { mode, kinds, kindHow, moved: [], unresolved: [], doubtful: [], charges, kindMatters: false, kindVerified: false };
+    return { mode, kinds, kindHow, moved: [], unresolved: [], doubtful: [], unexplained: [], charges, kindMatters: false, kindVerified: false };
   }
 
   const amountOf = (c: Charge) => c.amount ?? 0;
   const ambiguous = new Set<string>();
+  const unexplained: string[] = [];
   const resolvedGroup = new Map<string, Group>();
 
   // Tax lines with a printed rate first, then without; cess last (it may be a tax on a tax).
@@ -269,11 +273,14 @@ export function analyze(bill: BillDraft): Analysis {
     // With a printed rate we may flip tags; without one, only accept a clean fit.
     let fit = fitLine(ctx, amount, rates, groups, pr !== null);
     if (fit === null && pr === null) fit = fitLine(ctx, amount, rates, groups, false);
+    let tied = false;
     if (fit && 'tie' in fit) {
       // The arithmetic proves a tag is wrong but can't say which: keep the AI's confident guess, mark them for a check.
       for (const id of fit.tie) if (!ctx.fixed.has(id)) ambiguous.add(id);
       fit = null;
+      tied = true;
     }
+    if (!fit && !tied && pr !== null) unexplained.push(c.id);
 
     if (fit) {
       for (const [id, k] of fit.flips) ctx.member.set(id, k);
@@ -328,5 +335,5 @@ export function analyze(bill: BillDraft): Analysis {
   const sideLines = bill.charges.filter((c) => charges[c.id].parts.some((p) => p.group !== 'all') && TAX_TYPES.has(c.type));
   const kindVerified = kindMatters && sideLines.length > 0 && sideLines.every((c) => charges[c.id].how === 'math') && unresolved.length === 0;
 
-  return { mode, kinds, kindHow, moved, unresolved, doubtful, charges, kindMatters, kindVerified };
+  return { mode, kinds, kindHow, moved, unresolved, doubtful, unexplained, charges, kindMatters, kindVerified };
 }

@@ -1,6 +1,8 @@
 // Turn a raw AI reading into a clean BillDraft. Every rule here is from the PRD (S5, S6, S10–S13).
 import { CHARGE_TYPES, type BillDraft, type Charge, type ChargeType, type Item, type ItemKind } from './types';
 import { toPaise, toQty } from './money';
+import { analyze, printedRate } from './analyze';
+import { looksLikeTax } from './taxname';
 
 export interface RawExtraction {
   is_bill?: unknown;
@@ -39,7 +41,7 @@ function kindOf(v: unknown): ItemKind {
   return v === 'food' || v === 'alcohol' ? v : 'unclear';
 }
 
-function chargeTypeOf(v: unknown, label: string): ChargeType {
+export function chargeTypeOf(v: unknown, label: string): ChargeType {
   if (typeof v === 'string' && (CHARGE_TYPES as string[]).includes(v)) return v as ChargeType;
   const l = label.toLowerCase();
   if (l.includes('cgst')) return 'cgst';
@@ -137,17 +139,18 @@ export function normalizeExtraction(raw: RawExtraction): NormalizeResult {
     });
   }
 
+  const bill = moveTaxLines({
+    restaurant: str(raw.restaurant),
+    billDate: isoDate(raw.bill_date),
+    items,
+    charges,
+    subtotalPrinted,
+    totalPrinted,
+  });
   return {
     ok: true,
     dropped,
-    bill: {
-      restaurant: str(raw.restaurant),
-      billDate: isoDate(raw.bill_date),
-      items,
-      charges,
-      subtotalPrinted,
-      totalPrinted,
-    },
+    bill,
   };
 }
 
@@ -173,4 +176,29 @@ export function validateDraft(d: BillDraft): string | null {
   }
   if (!isInt(d.subtotalPrinted) || !isInt(d.totalPrinted)) return 'Invalid total.';
   return null;
+}
+
+/**
+ * A tax line the AI put among the dishes ("CGST 2.5%") moves to the taxes, but only when the arithmetic confirms
+ * it: a tax that fits a group of dishes at its rate, or a service charge at its printed % of the items. Otherwise
+ * it stays a dish and the review screen marks it "looks like a tax".
+ */
+export function moveTaxLines(bill: BillDraft): BillDraft {
+  let b = bill;
+  for (const it of bill.items) {
+    if (it.isVoid || it.amount === null || !looksLikeTax(it.printedName)) continue;
+    const type = chargeTypeOf(undefined, it.printedName);
+    const charge: Charge = { id: newId('c'), label: it.printedName, type, amount: it.amount, confidence: it.confidence, source: 'ai', edited: false };
+    const trial: BillDraft = { ...b, items: b.items.filter((x) => x.id !== it.id), charges: [...b.charges, charge] };
+    let ok = false;
+    if (type === 'service_charge') {
+      const r = printedRate(it.printedName);
+      const base = trial.items.filter((x) => !x.isVoid).reduce((s, x) => s + (x.amount ?? 0), 0);
+      ok = r !== null && Math.abs(it.amount - (r / 100) * base) <= 100;
+    } else if (type !== 'other') {
+      ok = analyze(trial).charges[charge.id]?.how === 'math';
+    }
+    if (ok) b = trial;
+  }
+  return b;
 }

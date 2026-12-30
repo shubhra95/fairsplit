@@ -21,14 +21,14 @@
    "n": 1100,
    "caught": 1094,
    "pointedN": 1100,
-   "pointed": 629,
+   "pointed": 816,
    "hidden": 2,
    "realN": 100,
    "realCaught": 98,
    "harmful": 1095,
    "silentHarm": 1,
-   "shown": 1680,
-   "pointedOf": 629
+   "shown": 1370,
+   "pointedOf": 816
   },
   {
    "type": "qty_misread",
@@ -51,14 +51,14 @@
    "n": 1100,
    "caught": 1099,
    "pointedN": 1100,
-   "pointed": 432,
+   "pointed": 828,
    "hidden": 1,
    "realN": 100,
    "realCaught": 100,
    "harmful": 1100,
    "silentHarm": 1,
    "shown": 1087,
-   "pointedOf": 432
+   "pointedOf": 828
   },
   {
    "type": "decimal_shift",
@@ -66,14 +66,14 @@
    "n": 1125,
    "caught": 1125,
    "pointedN": 1125,
-   "pointed": 1122,
+   "pointed": 1121,
    "hidden": 0,
    "realN": 125,
    "realCaught": 125,
    "harmful": 1125,
    "silentHarm": 0,
-   "shown": 3157,
-   "pointedOf": 1122
+   "shown": 1791,
+   "pointedOf": 1121
   },
   {
    "type": "drop_line",
@@ -96,14 +96,14 @@
    "n": 1125,
    "caught": 1124,
    "pointedN": 1125,
-   "pointed": 1082,
+   "pointed": 1038,
    "hidden": 1,
    "realN": 125,
    "realCaught": 125,
    "harmful": 1125,
    "silentHarm": 1,
-   "shown": 3178,
-   "pointedOf": 1082
+   "shown": 1397,
+   "pointedOf": 1038
   },
   {
    "type": "duplicate_line",
@@ -111,55 +111,55 @@
    "n": 1125,
    "caught": 1123,
    "pointedN": 1125,
-   "pointed": 1086,
+   "pointed": 1055,
    "hidden": 2,
    "realN": 125,
    "realCaught": 125,
    "harmful": 1125,
    "silentHarm": 2,
-   "shown": 3215,
-   "pointedOf": 1086
+   "shown": 2331,
+   "pointedOf": 1055
   },
   {
    "type": "tax_as_item",
    "label": "A tax line read as a dish instead of a tax",
    "n": 1067,
-   "caught": 172,
+   "caught": 1028,
    "pointedN": 1067,
-   "pointed": 113,
-   "hidden": 469,
+   "pointed": 992,
+   "hidden": 20,
    "realN": 125,
-   "realCaught": 50,
-   "harmful": 989,
-   "silentHarm": 817,
-   "shown": 333,
-   "pointedOf": 113
+   "realCaught": 125,
+   "harmful": 251,
+   "silentHarm": 31,
+   "shown": 584,
+   "pointedOf": 992
   },
   {
    "type": "tax_twice",
    "label": "A tax line read as a dish and also as a tax",
    "n": 1067,
-   "caught": 1057,
+   "caught": 1066,
    "pointedN": 1067,
-   "pointed": 994,
-   "hidden": 10,
+   "pointed": 1066,
+   "hidden": 1,
    "realN": 125,
    "realCaught": 125,
-   "harmful": 1063,
-   "silentHarm": 6,
-   "shown": 2931,
-   "pointedOf": 994
+   "harmful": 1066,
+   "silentHarm": 0,
+   "shown": 685,
+   "pointedOf": 1066
   },
   {
    "type": "charge_digit",
    "label": "One digit of a tax or charge misread",
    "n": 1095,
-   "caught": 891,
+   "caught": 902,
    "pointedN": 0,
    "pointed": 0,
-   "hidden": 26,
+   "hidden": 15,
    "realN": 125,
-   "realCaught": 68,
+   "realCaught": 73,
    "harmful": 884,
    "silentHarm": 2,
    "shown": 0,
@@ -184,16 +184,16 @@
    "type": "item_and_total",
    "label": "Item amount and bill amount both misread by the same rupees (cancels out)",
    "n": 1100,
-   "caught": 0,
+   "caught": 470,
    "pointedN": 1100,
-   "pointed": 0,
-   "hidden": 739,
+   "pointed": 183,
+   "hidden": 287,
    "realN": 100,
-   "realCaught": 0,
+   "realCaught": 65,
    "harmful": 1099,
-   "silentHarm": 1099,
-   "shown": 0,
-   "pointedOf": 0
+   "silentHarm": 629,
+   "shown": 224,
+   "pointedOf": 183
   },
   {
    "type": "row_shift",
@@ -224,18 +224,13 @@
   "drop_line": [],
   "fake_line": [],
   "duplicate_line": [],
-  "tax_as_item": [
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand"
-  ],
+  "tax_as_item": [],
   "tax_twice": [],
   "charge_digit": [
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand"
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B"
   ],
   "total_digit": [
    "Hotel Udupi Grand",
@@ -244,10 +239,10 @@
    "V&Ro Hospitality Pvt Ltd"
   ],
   "item_and_total": [
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand",
-   "Hotel Udupi Grand"
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B",
+   "Hangover Xi & Plan B"
   ],
   "row_shift": [
    "Hotel Udupi Grand",
