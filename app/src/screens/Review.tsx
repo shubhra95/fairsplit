@@ -281,7 +281,7 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 <span className="muted small">Sum {formatINR(recon.itemsSum)}</span>
               </div>
               {kindCheck && (
-                <p className="kind-hint small muted">Lines marked “Drink or food?” change who pays which tax; set them with Edit. <DrinkIcon /> marks the drinks.</p>
+                <p className="kind-hint small muted">Lines marked “Alcoholic or non-alcoholic?” change who pays which tax; set them with Edit. <DrinkIcon /> marks the alcoholic ones.</p>
               )}
               <ul className="lines">
                 {draft.items.map((it) => {
@@ -302,15 +302,11 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                     return (
                       <li key={it.id} id={`row-${it.id}`} className={`${cls} compact`}>
                         <button className="line-compact" onClick={() => toggleRow(it.id)}
-                          aria-label={`Edit ${it.readableName || it.printedName || 'item'}${drink ? ', alcohol' : ''}`}>
+                          aria-label={`Edit ${it.readableName || it.printedName || 'item'}${drink ? ', alcoholic' : ''}`}>
                           <span className="lc-name">
                             <strong>{drink && <DrinkIcon />}{it.readableName || it.printedName || 'Item'}</strong>
-                            {(sub || doubt) && (
-                              <span className="small muted">
-                                {sub}
-                                {doubt && <span className="lc-doubt">{sub ? ' · ' : ''}Drink or food?</span>}
-                              </span>
-                            )}
+                            {sub && <span className="small muted">{sub}</span>}
+                            {doubt && <span className="small lc-doubt">Alcoholic or non-alcoholic?</span>}
                           </span>
                           <span className="lc-amt">{formatINR(it.amount)}</span>
                           <span className="lc-edit" aria-hidden="true">Edit</span>
@@ -347,9 +343,9 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                           const open = recon.analysis.unresolved.includes(it.id);
                           if (open) {
                             return (
-                              <span className="kind-ask" role="group" aria-label="Food or alcohol?">
-                                <button className="kind food" onClick={() => setItem(it.id, { kind: 'food', kindBy: 'user' })}>Food or soft drink</button>
-                                <button className="kind alcohol" onClick={() => setItem(it.id, { kind: 'alcohol', kindBy: 'user' })}>Alcohol</button>
+                              <span className="kind-ask" role="group" aria-label="Alcoholic or non-alcoholic?">
+                                <button className="kind food" onClick={() => setItem(it.id, { kind: 'food', kindBy: 'user' })}>Non-alcoholic</button>
+                                <button className="kind alcohol" onClick={() => setItem(it.id, { kind: 'alcohol', kindBy: 'user' })}>Alcoholic</button>
                               </span>
                             );
                           }
@@ -357,8 +353,8 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                           return (
                             <>
                               <button className={`kind ${eff}`} onClick={() => setItem(it.id, { kind: eff === 'alcohol' ? 'food' : 'alcohol', kindBy: 'user' })}
-                                aria-label={`Type: ${eff === 'alcohol' ? 'alcohol' : 'food or soft drink'}. Tap to change.`}>
-                                {eff === 'alcohol' ? 'Alcohol' : 'Food or soft drink'}
+                                aria-label={`${eff === 'alcohol' ? 'Alcoholic' : 'Non-alcoholic'}. Tap to change.`}>
+                                {eff === 'alcohol' ? 'Alcoholic' : 'Non-alcoholic'}
                               </button>
                               {how === 'math' && !moved && <span className="kind-note small" title="The bill's tax lines confirm this">✓ matches the taxes</span>}
                               {moved && <span className="kind-note moved small">Changed: the bill's taxes show this is {eff === 'alcohol' ? 'alcohol' : 'not alcohol'}</span>}

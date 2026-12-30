@@ -210,4 +210,4 @@ input, select { border-radius: 12px; border-width: 2px; background: var(--surfac
 .drink-icon { display: inline-block; vertical-align: -2px; margin-right: 6px; color: var(--calm); }
 .kind-hint { margin: -4px 0 10px; }
 .kind-hint .drink-icon { margin-right: 4px; }
-.lc-doubt { color: #9a5b00; font-weight: 600; }
+.lc-doubt { display: block; color: #9a5b00; font-weight: 600; }
