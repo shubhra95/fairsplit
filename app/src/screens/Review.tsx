@@ -72,6 +72,9 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
   revRef.current = rev;
   draftRef.current = draft;
   const recon = useMemo(() => reconcile(draft), [draft]);
+  // Drinks are only worth showing when the bill leaves a real doubt that changes who pays which tax: two lines the
+  // taxes can't tell apart, or a line the AI couldn't place that the taxes couldn't settle either.
+  const kindCheck = recon.showKind && (recon.analysis.doubtful.length > 0 || recon.analysis.unresolved.length > 0);
 
   const photoUrls = useMemo(() => {
     const local = localPhotos.get(bill.id);
@@ -277,8 +280,8 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                 <h2 id="items-h">Items <span className="count">{draft.items.filter((i) => !i.isVoid).length}</span></h2>
                 <span className="muted small">Sum {formatINR(recon.itemsSum)}</span>
               </div>
-              {recon.showKind && (
-                <p className="kind-hint small muted"><DrinkIcon /> marks drinks with alcohol, which are taxed separately. Use Edit to change one.</p>
+              {kindCheck && (
+                <p className="kind-hint small muted">Lines marked “Drink or food?” change who pays which tax; set them with Edit. <DrinkIcon /> marks the drinks.</p>
               )}
               <ul className="lines">
                 {draft.items.map((it) => {
@@ -289,8 +292,8 @@ export default function Review({ bill, manual, onConfirmed }: { bill: BillView; 
                   const needs = moneyFlags.length > 0 || suggested.has(it.id) || it.amount === null || (it.source === 'user' && !it.printedName);
                   if (!needs && !openRows.has(it.id)) {
                     const eff = recon.analysis.kinds[it.id] ?? 'food';
-                    const drink = recon.showKind && !it.isVoid && eff === 'alcohol';
-                    const doubt = recon.showKind && !it.isVoid && (recon.analysis.doubtful.includes(it.id) || recon.analysis.unresolved.includes(it.id));
+                    const drink = kindCheck && !it.isVoid && eff === 'alcohol';
+                    const doubt = kindCheck && !it.isVoid && (recon.analysis.doubtful.includes(it.id) || recon.analysis.unresolved.includes(it.id));
                     const sub = [
                       it.qty !== 1 ? `${it.qty} × ${formatINR(it.unitPrice)}` : it.readableName ? it.printedName : '',
                       it.isVoid ? 'Void, not counted' : '',
